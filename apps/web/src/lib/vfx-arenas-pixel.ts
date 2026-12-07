@@ -11,7 +11,6 @@ import {
   painterFor,
   rng,
   sparkle,
-  WHITE,
   type PixelFxFrame,
   type PixelFxPainter,
 } from "../vendor/pixelfx/core/index.js";
@@ -599,28 +598,6 @@ function dibujarSiluetaAlada(
     p.px(rx - 2, ry + 1, color);
     p.px(rx + 1, ry, color);
     p.px(rx + 2, ry + 1, color);
-  }
-}
-
-/**
- * Dibuja una elipse continua fina de 1 px sobre el agua.
- */
-function dibujarOndaAgua(
-  p: PixelFxPainter,
-  cx: number,
-  cy: number,
-  rx: number,
-  ry: number,
-  color: number,
-  opacidad: number,
-): void {
-  if (opacidad <= 0.02 || rx < 1) return;
-  const puntos = Math.max(28, Math.round(rx * 5.6));
-  for (let i = 0; i < puntos; i++) {
-    const ang = (i / puntos) * TAU;
-    const x = cx + Math.cos(ang) * rx;
-    const y = cy + Math.sin(ang) * ry;
-    p.blend(x, y, color, opacidad);
   }
 }
 

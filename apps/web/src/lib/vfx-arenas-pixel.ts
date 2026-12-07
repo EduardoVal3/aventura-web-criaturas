@@ -1284,16 +1284,18 @@ function dibujarCuevaFrente(
   const pCristalCen = proy.aCanvas(59.2, 81.5);
   const f1 = Math.pow(0.5 + 0.5 * Math.sin(t * 2.2), 3);
   const f2 = Math.pow(0.5 + 0.5 * Math.sin(t * 2.2 + 2.5), 3);
+  p.glow(pCristalDer.x, pCristalDer.y, 7 * esc, C.violeta, 0.14 + 0.1 * f1);
+  p.glow(pCristalCen.x, pCristalCen.y, 6 * esc, C.violeta, 0.12 + 0.1 * f2);
   dibujarEstrellaDestello(p, pCristalDer.x, pCristalDer.y, C.blanco, C.violetaClaro, f1 * 0.8, 3);
   dibujarEstrellaDestello(p, pCristalCen.x, pCristalCen.y, C.blanco, C.violetaClaro, f2 * 0.75, 2);
 
   for (let i = 0; i < 2; i++) {
     const u = (t * 0.28 + i * 0.5) % 1;
-    const pt = proy.aCanvas(71 + i * 9, 97 - u * 16);
+    const pt = proy.aCanvas(71 + i * 9, 96 - u * 15);
     dibujarCintaBrisa(
       p,
-      { x: pt.x, y: pt.y + 4 * esc },
-      { x: pt.x + 2 * esc, y: pt.y - 4 * esc },
+      { x: pt.x, y: pt.y + 5 * esc },
+      { x: pt.x + 2.5 * esc, y: pt.y - 5 * esc },
       1.2 * esc,
       t,
       i * 2.1,

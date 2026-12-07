@@ -111,6 +111,9 @@ const ICONOS_EFECTO_LUCIDE: Record<
 > = {
   Flame,
   Skull,
+  Droplets,
+  Ghost,
+  EyeOff,
   Snowflake,
   Zap,
   ShieldAlert,

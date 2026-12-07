@@ -9,7 +9,7 @@ const prisma = new PrismaClient();
  * Evita repetir consultas externas a Open5e en cada reinicio en frío de Render Free (sin SSH/pre-deploy).
  */
 async function inicializarBaseSiVacia() {
-  const [zonas, objetos, especies, apariciones, movimientosSinElemento, remorhaz] =
+  const [zonas, objetos, especies, apariciones, movimientosSinElemento, remorhaz, constriccionObsoleta] =
     await Promise.all([
       prisma.zona.count(),
       prisma.objeto.count(),
@@ -19,6 +19,9 @@ async function inicializarBaseSiVacia() {
       prisma.especie.findUnique({
         where: { slug: 'remorhaz-glaciar' },
         select: { elementoSecundario: true },
+      }),
+      prisma.movimiento.count({
+        where: { nombre: 'Constricción', efecto: 'PARALISIS' },
       }),
     ]);
 
@@ -31,7 +34,9 @@ async function inicializarBaseSiVacia() {
 
   const requiereResincronizarAfinidades =
     especies > 0 &&
-    (movimientosSinElemento > 0 || (remorhaz !== null && !remorhaz.elementoSecundario));
+    (movimientosSinElemento > 0 ||
+      constriccionObsoleta > 0 ||
+      (remorhaz !== null && !remorhaz.elementoSecundario));
 
   if (especies === 0 || apariciones === 0 || requiereResincronizarAfinidades) {
     console.log(

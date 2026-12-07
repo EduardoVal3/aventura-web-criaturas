@@ -96,7 +96,7 @@ export const BESTIARIO: EspecieCanonica[] = [
     movimientos: [
       { nombre: 'Picotazo', nombreOriginal: 'Peck Strike', tipoAccion: 'Ataque melé', poder: 11, slot: 1, efecto: null, elemento: 'fisico' },
       { nombre: 'Mordedura Tóxica', nombreOriginal: 'Toxic Bite', tipoAccion: 'Ataque melé', poder: 14, slot: 2, efecto: 'VENENO', elemento: 'natura' },
-      { nombre: 'Constricción', nombreOriginal: 'Constriction', tipoAccion: 'Ataque melé', poder: 16, slot: 3, efecto: 'PARALISIS', elemento: 'fisico' },
+      { nombre: 'Constricción', nombreOriginal: 'Constriction', tipoAccion: 'Ataque melé', poder: 16, slot: 3, efecto: 'ENREDO', elemento: 'fisico' },
       { nombre: 'Colmillo Pétreo', nombreOriginal: 'Petrous Fang', tipoAccion: 'Ataque melé', poder: 24, slot: 4, efecto: 'VENENO_GRAVE', elemento: 'natura' },
     ],
   },
@@ -150,7 +150,7 @@ export const BESTIARIO: EspecieCanonica[] = [
     movimientos: [
       { nombre: 'Zarpazo', nombreOriginal: 'Claw Strike', tipoAccion: 'Ataque melé', poder: 14, slot: 1, efecto: null, elemento: 'fisico' },
       { nombre: 'Dentellada Fuerte', nombreOriginal: 'Heavy Bite', tipoAccion: 'Ataque melé', poder: 18, slot: 2, efecto: 'ATQ_DOWN', elemento: 'fisico' },
-      { nombre: 'Abrazo Aplastante', nombreOriginal: 'Crushing Hug', tipoAccion: 'Ataque melé', poder: 20, slot: 3, efecto: 'PARALISIS', elemento: 'natura' },
+      { nombre: 'Abrazo Aplastante', nombreOriginal: 'Crushing Hug', tipoAccion: 'Ataque melé', poder: 20, slot: 3, efecto: 'STUN', elemento: 'natura' },
       { nombre: 'Embestida Fresno', nombreOriginal: 'Ash Slam', tipoAccion: 'Ataque melé', poder: 28, slot: 4, efecto: 'STUN', elemento: 'natura' },
     ],
   },
@@ -263,7 +263,7 @@ export const BESTIARIO: EspecieCanonica[] = [
       { nombre: 'Picadura Venenosa', nombreOriginal: 'Poison Bite', tipoAccion: 'Ataque melé', poder: 14, slot: 1, efecto: 'VENENO', elemento: 'natura' },
       { nombre: 'Disparo de Telaraña', nombreOriginal: 'Web Shot', tipoAccion: 'Ataque a distancia', poder: 15, slot: 2, efecto: 'ENREDO', elemento: 'natura' },
       { nombre: 'Mordedura Parásita', nombreOriginal: 'Parasitic Bite', tipoAccion: 'Ataque melé', poder: 18, slot: 3, efecto: 'DRENAJE', elemento: 'sombra' },
-      { nombre: 'Telaraña Mortal', nombreOriginal: 'Deadly Web', tipoAccion: 'Estado', poder: 28, slot: 4, efecto: 'PARALISIS', elemento: 'natura' },
+      { nombre: 'Telaraña Mortal', nombreOriginal: 'Deadly Web', tipoAccion: 'Estado', poder: 28, slot: 4, efecto: 'ENREDO', elemento: 'natura' },
     ],
   },
   {

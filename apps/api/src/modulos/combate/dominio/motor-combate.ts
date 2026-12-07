@@ -225,8 +225,14 @@ export function calcularDanoElemental(
 export const CODIGOS_ESTADO = [
   'QUEMADURA',
   'VENENO',
+  'SANGRADO',
+  'MALDICION',
   'ESCARCHA',
   'PARALISIS',
+  'ATURDIMIENTO',
+  'ENREDO',
+  'MIEDO',
+  'CEGUERA',
   'PETRIFICACION',
   'BASTION',
 ] as const;
@@ -242,7 +248,7 @@ export interface DefinicionEstado {
 }
 
 /**
- * Catálogo inmutable de los 6 estados autoritativos del sistema (§3.3).
+ * Catálogo inmutable de los 12 estados autoritativos del sistema (§3.3, Subfase 10z).
  */
 export const CATALOGO_ESTADOS: Readonly<
   Record<CodigoEstado, Readonly<DefinicionEstado>>
@@ -261,6 +267,20 @@ export const CATALOGO_ESTADOS: Readonly<
     aplicaSobre: 'OBJETIVO',
     esBeneficioso: false,
   }),
+  SANGRADO: Object.freeze({
+    codigo: 'SANGRADO',
+    nombre: 'Sangrado',
+    duracionBase: 3,
+    aplicaSobre: 'OBJETIVO',
+    esBeneficioso: false,
+  }),
+  MALDICION: Object.freeze({
+    codigo: 'MALDICION',
+    nombre: 'Maldición',
+    duracionBase: 3,
+    aplicaSobre: 'OBJETIVO',
+    esBeneficioso: false,
+  }),
   ESCARCHA: Object.freeze({
     codigo: 'ESCARCHA',
     nombre: 'Escarcha',
@@ -272,6 +292,34 @@ export const CATALOGO_ESTADOS: Readonly<
     codigo: 'PARALISIS',
     nombre: 'Parálisis',
     duracionBase: 3,
+    aplicaSobre: 'OBJETIVO',
+    esBeneficioso: false,
+  }),
+  ATURDIMIENTO: Object.freeze({
+    codigo: 'ATURDIMIENTO',
+    nombre: 'Aturdimiento',
+    duracionBase: 2,
+    aplicaSobre: 'OBJETIVO',
+    esBeneficioso: false,
+  }),
+  ENREDO: Object.freeze({
+    codigo: 'ENREDO',
+    nombre: 'Enredo',
+    duracionBase: 2,
+    aplicaSobre: 'OBJETIVO',
+    esBeneficioso: false,
+  }),
+  MIEDO: Object.freeze({
+    codigo: 'MIEDO',
+    nombre: 'Miedo',
+    duracionBase: 2,
+    aplicaSobre: 'OBJETIVO',
+    esBeneficioso: false,
+  }),
+  CEGUERA: Object.freeze({
+    codigo: 'CEGUERA',
+    nombre: 'Ceguera',
+    duracionBase: 2,
     aplicaSobre: 'OBJETIVO',
     esBeneficioso: false,
   }),
@@ -292,8 +340,8 @@ export const CATALOGO_ESTADOS: Readonly<
 });
 
 /**
- * Mapeo de claves de efecto existentes en Movimiento/BESTIARIO hacia estados autoritativos.
- * simplificacion: Mapeo O(1) con tabla inmutable exhaustiva para los 41 efectos de estado del bestiario de BD.
+ * Mapeo temático y mecánicamente congruente de efectos del BESTIARIO hacia los 12 estados autoritativos.
+ * simplificacion: Mapeo O(1) con tabla inmutable exhaustiva; los efectos instantáneos (CRITICO, EJECUCION, DISTANCIA, etc.) se aplican directamente en resolverRonda.
  */
 export const EFECTO_A_ESTADO: Readonly<Record<string, CodigoEstado>> = Object.freeze({
   // Quemadura y DoT ígneo
@@ -306,37 +354,48 @@ export const EFECTO_A_ESTADO: Readonly<Record<string, CodigoEstado>> = Object.fr
   DEVASTACION_LEGENDARIA: 'QUEMADURA',
   CALAMIDAD: 'QUEMADURA',
 
-  // Veneno, DoT tóxico y sangrado
+  // Veneno estrictamente tóxico (nunca zarpazos ni maldiciones)
   VENENO: 'VENENO',
   VENENO_GRAVE: 'VENENO',
-  DESGARRO: 'VENENO',
-  HERIDA: 'VENENO',
-  CONDENA: 'VENENO',
 
-  // Escarcha, congelación y ralentización
+  // Sangrado por desgarros y heridas profundas
+  DESGARRO: 'SANGRADO',
+  HERIDA: 'SANGRADO',
+
+  // Maldición y condena sombría
+  CONDENA: 'MALDICION',
+
+  // Escarcha, congelación y ralentización gélida
   ENFRIAMIENTO: 'ESCARCHA',
   CONGELACION: 'ESCARCHA',
   LENTITUD: 'ESCARCHA',
   MAREJADA: 'ESCARCHA',
 
-  // Parálisis, aturdimiento y control de turno
+  // Parálisis estrictamente eléctrica / choque relámpago
   PARALISIS: 'PARALISIS',
-  STUN: 'PARALISIS',
   ATURDIMIENTO: 'PARALISIS',
-  ENREDO: 'PARALISIS',
-  MIEDO: 'PARALISIS',
-  TERROR: 'PARALISIS',
-  CONFUSION: 'PARALISIS',
-  CEGUERA: 'PARALISIS',
   SOBRECARGA_LEGENDARIA: 'PARALISIS',
-  DISTANCIA: 'PARALISIS',
+
+  // Aturdimiento por impactos contundentes y aplastamiento físico
+  STUN: 'ATURDIMIENTO',
+
+  // Enredo por telarañas y constricción
+  ENREDO: 'ENREDO',
+
+  // Miedo y terror psíquico / bramidos
+  MIEDO: 'MIEDO',
+  TERROR: 'MIEDO',
+
+  // Ceguera y confusión sensorial
+  CEGUERA: 'CEGUERA',
+  CONFUSION: 'CEGUERA',
 
   // Petrificación y sacudidas telúricas
   PETRIFICACION: 'PETRIFICACION',
   PETRIFICACION_LEVE: 'PETRIFICACION',
   SISMICO: 'PETRIFICACION',
 
-  // Bastión, escudos y evasión protectora
+  // Bastión, escudos y posturas protectoras
   BASTION: 'BASTION',
   BARRERA: 'BASTION',
   FORTALEZA: 'BASTION',
@@ -348,6 +407,15 @@ export const EFECTO_A_ESTADO: Readonly<Record<string, CodigoEstado>> = Object.fr
   DEF_UP: 'BASTION',
   EVASION_UP: 'BASTION',
 });
+
+const ESTADOS_CONTROL_CON_INMUNIDAD: ReadonlySet<CodigoEstado> = new Set([
+  'PARALISIS',
+  'PETRIFICACION',
+  'ATURDIMIENTO',
+  'ENREDO',
+  'MIEDO',
+  'CEGUERA',
+]);
 
 export interface EstadoActivo {
   codigo: CodigoEstado;
@@ -519,25 +587,30 @@ export function defensaEfectiva(
 }
 
 /**
- * Calcula la velocidad efectiva considerando estados como ESCARCHA (§3.3).
+ * Calcula la velocidad efectiva considerando estados que ralentizan como ESCARCHA o ENREDO (§3.3).
  */
 export function velocidadEfectiva(
   velocidadBase: number,
   estados: EstadoActivo[],
 ): number {
-  const tieneEscarcha = estados.some((e) => e.codigo === 'ESCARCHA');
-  if (tieneEscarcha) {
+  const ralentizada = estados.some(
+    (e) => e.codigo === 'ESCARCHA' || e.codigo === 'ENREDO',
+  );
+  if (ralentizada) {
     return Math.max(1, Math.floor(0.5 * velocidadBase));
   }
   return velocidadBase;
 }
 
 /**
- * Calcula el daño DoT por ronda de un estado activo (§3.3).
+ * Calcula el daño DoT por ronda de un estado activo (§3.3, Subfase 10z).
  */
 export function calcularDot(codigo: CodigoEstado, hpMaximo: number): number {
   if (codigo === 'QUEMADURA') {
     return Math.max(1, Math.floor(0.08 * hpMaximo));
+  }
+  if (codigo === 'SANGRADO' || codigo === 'MALDICION') {
+    return Math.max(1, Math.floor(0.07 * hpMaximo));
   }
   if (codigo === 'VENENO') {
     return Math.max(1, Math.floor(0.06 * hpMaximo));
@@ -845,13 +918,66 @@ export function resolverRonda(
   // D-3: rival solo actúa primero si su velocidad efectiva es estrictamente mayor
   const rivalActuaPrimero = accionJugador !== null && velRival > velAliada;
 
+  function evaluarControlDeTurno(
+    estados: EstadoActivo[],
+    sujeto: 'Tu criatura' | 'El rival',
+  ): { codigo: CodigoEstado; mensaje: string } | null {
+    if (estados.some((e) => e.codigo === 'PETRIFICACION')) {
+      return {
+        codigo: 'PETRIFICACION',
+        mensaje: `${sujeto} perdió el turno debido a la petrificación.`,
+      };
+    }
+    if (estados.some((e) => e.codigo === 'PARALISIS')) {
+      if (obtenerAleatorio(generador) < 0.25) {
+        return {
+          codigo: 'PARALISIS',
+          mensaje: `${sujeto} no pudo actuar por un espasmo de parálisis.`,
+        };
+      }
+    }
+    if (estados.some((e) => e.codigo === 'ATURDIMIENTO')) {
+      if (obtenerAleatorio(generador) < 0.25) {
+        return {
+          codigo: 'ATURDIMIENTO',
+          mensaje: `${sujeto} quedó aturdida por el impacto y perdió el turno.`,
+        };
+      }
+    }
+    if (estados.some((e) => e.codigo === 'ENREDO')) {
+      if (obtenerAleatorio(generador) < 0.20) {
+        return {
+          codigo: 'ENREDO',
+          mensaje: `${sujeto} no logró liberarse del enredo y perdió el turno.`,
+        };
+      }
+    }
+    if (estados.some((e) => e.codigo === 'MIEDO')) {
+      if (obtenerAleatorio(generador) < 0.20) {
+        return {
+          codigo: 'MIEDO',
+          mensaje: `${sujeto} vaciló presa del miedo y no pudo atacar.`,
+        };
+      }
+    }
+    if (estados.some((e) => e.codigo === 'CEGUERA')) {
+      if (obtenerAleatorio(generador) < 0.25) {
+        return {
+          codigo: 'CEGUERA',
+          mensaje: `${sujeto} falló su ataque por la ceguera.`,
+        };
+      }
+    }
+    return null;
+  }
+
   function ejecutarTurnoJugador() {
     if (accionJugador === null) return;
     const esInsignia = accionJugador.indiceMovimiento === 3;
     if (esInsignia) jugadorEjecutoInsignia = true;
 
-    // 1. Petrificación
-    if (estadosAliada.some((e) => e.codigo === 'PETRIFICACION')) {
+    const bloqueoTurno = evaluarControlDeTurno(estadosAliada, 'Tu criatura');
+    if (bloqueoTurno) {
       accionJugadorResultado = {
         movimiento: 'Turno perdido',
         danoCausado: 0,
@@ -860,31 +986,11 @@ export function resolverRonda(
         multiplicadorAfinidad: 1.0,
         danoAbsorbido: 0,
         estadoAplicado: null,
-        perdioTurno: 'PETRIFICACION',
+        perdioTurno: bloqueoTurno.codigo,
         esInsignia,
       };
-      mensajes.push(`Tu criatura perdió el turno debido a la petrificación.`);
+      mensajes.push(bloqueoTurno.mensaje);
       return;
-    }
-
-    // 2. Parálisis
-    if (estadosAliada.some((e) => e.codigo === 'PARALISIS')) {
-      const tiradaParalisis = obtenerAleatorio(generador);
-      if (tiradaParalisis < 0.25) {
-        accionJugadorResultado = {
-          movimiento: 'Turno perdido',
-          danoCausado: 0,
-          hpRestanteRival: hpRival,
-          efectividad: 'NEUTRAL',
-          multiplicadorAfinidad: 1.0,
-          danoAbsorbido: 0,
-          estadoAplicado: null,
-          perdioTurno: 'PARALISIS',
-          esInsignia,
-        };
-        mensajes.push(`Tu criatura no pudo actuar por un espasmo de parálisis.`);
-        return;
-      }
     }
 
     // Movimiento
@@ -920,6 +1026,7 @@ export function resolverRonda(
     let esDefDown = false;
     let esAtqDown = false;
     let esVelUp = false;
+    let esDistancia = false;
     if (mov.efecto === 'CRITICO') {
       multEfecto = 1.35;
       esCritico = true;
@@ -929,6 +1036,9 @@ export function resolverRonda(
     } else if (mov.efecto === 'EMPUJE') {
       multEfecto = 1.15;
       esEmpuje = true;
+    } else if (mov.efecto === 'DISTANCIA') {
+      multEfecto = 1.15;
+      esDistancia = true;
     } else if (mov.efecto === 'ATQ_UP') {
       multEfecto = 1.20;
       esAtqUp = true;
@@ -943,13 +1053,14 @@ export function resolverRonda(
       esVelUp = true;
     }
 
+    const multMiedoAliada = estadosAliada.some((e) => e.codigo === 'MIEDO') ? 0.8 : 1.0;
     const defEfectivaRival = defensaEfectiva(rival.defensa, estadosRival);
     const danoBase = calcularDano(
       aliada.ataque,
       defEfectivaRival,
       mov.poder,
       aliada.nivel,
-      factorVariacion * multAfinidad * multEfecto,
+      factorVariacion * multAfinidad * multEfecto * multMiedoAliada,
     );
 
     const { danoRestante, danoAbsorbido, estadosActualizados } = absorberConEscudo(
@@ -1065,6 +1176,7 @@ export function resolverRonda(
     if (esCritico) msg += ` ¡Golpe crítico!`;
     if (esEjecucion) msg += ` ¡Ejecución letal asestada!`;
     if (esEmpuje) msg += ` ¡Impacto de empuje!`;
+    if (esDistancia) msg += ` ¡Disparo preciso a distancia!`;
     if (esAtqUp) msg += ` ¡Poder de ataque incrementado!`;
     if (esDefDown) msg += ` ¡Defensa rival vulnerada!`;
     if (esAtqDown) msg += ` (Ataque con impacto reducido)`;
@@ -1105,8 +1217,8 @@ export function resolverRonda(
   }
 
   function ejecutarTurnoRival() {
-    // 1. Petrificación
-    if (estadosRival.some((e) => e.codigo === 'PETRIFICACION')) {
+    const bloqueoTurno = evaluarControlDeTurno(estadosRival, 'El rival');
+    if (bloqueoTurno) {
       accionRivalResultado = {
         movimiento: 'Turno perdido',
         danoCausado: 0,
@@ -1115,31 +1227,11 @@ export function resolverRonda(
         multiplicadorAfinidad: 1.0,
         danoAbsorbido: 0,
         estadoAplicado: null,
-        perdioTurno: 'PETRIFICACION',
+        perdioTurno: bloqueoTurno.codigo,
         esInsignia: false,
       };
-      mensajes.push(`El rival perdió el turno debido a la petrificación.`);
+      mensajes.push(bloqueoTurno.mensaje);
       return;
-    }
-
-    // 2. Parálisis
-    if (estadosRival.some((e) => e.codigo === 'PARALISIS')) {
-      const tiradaParalisis = obtenerAleatorio(generador);
-      if (tiradaParalisis < 0.25) {
-        accionRivalResultado = {
-          movimiento: 'Turno perdido',
-          danoCausado: 0,
-          hpRestanteRival: hpAliada,
-          efectividad: 'NEUTRAL',
-          multiplicadorAfinidad: 1.0,
-          danoAbsorbido: 0,
-          estadoAplicado: null,
-          perdioTurno: 'PARALISIS',
-          esInsignia: false,
-        };
-        mensajes.push(`El rival no pudo actuar por un espasmo de parálisis.`);
-        return;
-      }
     }
 
     // Selección de movimiento: slots 1-3
@@ -1178,6 +1270,7 @@ export function resolverRonda(
     let esDefDown = false;
     let esAtqDown = false;
     let esVelUp = false;
+    let esDistancia = false;
     if (mov.efecto === 'CRITICO') {
       multEfecto = 1.35;
       esCritico = true;
@@ -1187,6 +1280,9 @@ export function resolverRonda(
     } else if (mov.efecto === 'EMPUJE') {
       multEfecto = 1.15;
       esEmpuje = true;
+    } else if (mov.efecto === 'DISTANCIA') {
+      multEfecto = 1.15;
+      esDistancia = true;
     } else if (mov.efecto === 'ATQ_UP') {
       multEfecto = 1.20;
       esAtqUp = true;
@@ -1201,13 +1297,14 @@ export function resolverRonda(
       esVelUp = true;
     }
 
+    const multMiedoRival = estadosRival.some((e) => e.codigo === 'MIEDO') ? 0.8 : 1.0;
     const defEfectivaAliada = defensaEfectiva(aliada.defensa, estadosAliada);
     const danoBase = calcularDano(
       rival.ataque,
       defEfectivaAliada,
       mov.poder,
       rival.nivel,
-      factorVariacion * multAfinidad * multEfecto,
+      factorVariacion * multAfinidad * multEfecto * multMiedoRival,
     );
 
     const { danoRestante, danoAbsorbido, estadosActualizados } = absorberConEscudo(
@@ -1300,6 +1397,7 @@ export function resolverRonda(
     if (esCritico) msg += ` ¡Golpe crítico!`;
     if (esEjecucion) msg += ` ¡Ejecución letal asestada!`;
     if (esEmpuje) msg += ` ¡Impacto de empuje!`;
+    if (esDistancia) msg += ` ¡Disparo preciso a distancia!`;
     if (esAtqUp) msg += ` ¡Poder de ataque incrementado!`;
     if (esDefDown) msg += ` ¡Defensa aliada vulnerada!`;
     if (esAtqDown) msg += ` (Ataque rival con impacto reducido)`;
@@ -1486,10 +1584,8 @@ export function resolverRonda(
     const restantes = e.turnosRestantes - 1;
     if (restantes > 0) {
       estadosActualizadosAliada.push({ ...e, turnosRestantes: restantes });
-    } else {
-      if (e.codigo === 'PARALISIS' || e.codigo === 'PETRIFICACION') {
-        nuevasInmunidadesAliada.push(e.codigo);
-      }
+    } else if (ESTADOS_CONTROL_CON_INMUNIDAD.has(e.codigo)) {
+      nuevasInmunidadesAliada.push(e.codigo);
     }
   }
 
@@ -1499,10 +1595,8 @@ export function resolverRonda(
     const restantes = e.turnosRestantes - 1;
     if (restantes > 0) {
       estadosActualizadosRival.push({ ...e, turnosRestantes: restantes });
-    } else {
-      if (e.codigo === 'PARALISIS' || e.codigo === 'PETRIFICACION') {
-        nuevasInmunidadesRival.push(e.codigo);
-      }
+    } else if (ESTADOS_CONTROL_CON_INMUNIDAD.has(e.codigo)) {
+      nuevasInmunidadesRival.push(e.codigo);
     }
   }
 

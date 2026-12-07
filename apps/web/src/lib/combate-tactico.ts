@@ -288,6 +288,9 @@ export function sonidoDeGolpe(accion?: AccionCombate | null): string {
 export type TipoIconoEfecto =
   | "Flame"
   | "Skull"
+  | "Droplets"
+  | "Ghost"
+  | "EyeOff"
   | "Snowflake"
   | "Zap"
   | "ShieldAlert"
@@ -555,13 +558,23 @@ const TABLA_BADGES_EFECTOS: Readonly<
   },
   HERIDA: {
     nombre: "Herida",
-    icono: "Swords",
-    claseEstilo: "border-red-500/80 text-red-300 bg-red-600/20",
+    icono: "Droplets",
+    claseEstilo: "border-rose-500/80 text-rose-300 bg-rose-600/20",
   },
   DESGARRO: {
     nombre: "Desgarro",
-    icono: "Skull",
+    icono: "Droplets",
     claseEstilo: "border-rose-500/80 text-rose-300 bg-rose-700/25",
+  },
+  SANGRADO: {
+    nombre: "Sangrado",
+    icono: "Droplets",
+    claseEstilo: "border-rose-500/85 text-rose-300 bg-rose-600/20",
+  },
+  MALDICION: {
+    nombre: "Maldición",
+    icono: "Ghost",
+    claseEstilo: "border-purple-500/85 text-purple-300 bg-purple-600/20",
   },
   EJECUCION: {
     nombre: "Ejecución",

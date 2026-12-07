@@ -4,8 +4,6 @@ import {
   clearFrame,
   createFx,
   composite,
-  painterFor,
-  hex,
   type PixelFxFrame,
   type PixelFxInstancia,
   type PixelFxModulo,
@@ -43,17 +41,20 @@ import * as fxIceCrystal from "@/vendor/pixelfx/fx/ice/ice-crystal.js";
 import * as fxSparkArc from "@/vendor/pixelfx/fx/lightning/spark-arc.js";
 
 import type { EstadoActivo } from "@/api";
-import type {
-  DimensionesArenaProyeccion,
-  PosicionProyectadaArena,
+import {
+  crearProyectorEscenarioCanvas,
+  obtenerCalibracionArena,
+  type DimensionesArenaProyeccion,
+  type PosicionProyectadaArena,
+  type ProyectorEscenarioCanvas,
 } from "@/lib/battlegrounds";
 import {
-  resolverAmbienteArena,
   resolverVfxEstado,
   type ClaveEfectoPixelFx,
   type EspecificacionEfectoVfx,
   type EspecificacionProyectilVfx,
 } from "@/lib/vfx-combate";
+import { dibujarEscenarioVivoArena } from "@/lib/vfx-arenas-pixel";
 import {
   EFECTO_ATURDIMIENTO_ESTRELLAS,
   EFECTO_CEGUERA_BRUMA,
@@ -167,15 +168,6 @@ interface EfectoEstadoVivo {
   detenido: boolean;
 }
 
-interface ParticulaAmbiente {
-  xNorm: number;
-  yNorm: number;
-  fase: number;
-  velocidadRel: number;
-  indiceColor: number;
-  tamano: number;
-}
-
 interface GeometriaInterna {
   w: number;
   h: number;
@@ -185,9 +177,11 @@ interface GeometriaInterna {
   rivalPiesX: number;
   rivalPiesY: number;
   rivalCentroY: number;
+  proyectorEscenario: ProyectorEscenarioCanvas;
 }
 
 function calcularGeometriaInterna(
+  zonaId: string | null | undefined,
   dimensiones: DimensionesArenaProyeccion | null,
   posAliado: PosicionProyectadaArena,
   posRival: PosicionProyectadaArena,
@@ -206,6 +200,7 @@ function calcularGeometriaInterna(
 
   const alturaSpriteAliado = esCompacta ? 22 : 30;
   const alturaSpriteRival = esCompacta ? 18 : 24;
+  const calibracion = obtenerCalibracionArena(zonaId);
 
   return {
     w,
@@ -216,6 +211,12 @@ function calcularGeometriaInterna(
     rivalPiesX: rX,
     rivalPiesY: rY - 2,
     rivalCentroY: Math.max(14, rY - alturaSpriteRival),
+    proyectorEscenario: crearProyectorEscenarioCanvas(
+      calibracion.foco,
+      dimensiones,
+      w,
+      h,
+    ),
   };
 }
 
@@ -236,28 +237,9 @@ function obtenerCoordenadasLado(
   };
 }
 
-function generarParticulasAmbiente(cantidad: number, totalColores: number): ParticulaAmbiente[] {
-  const lista: ParticulaAmbiente[] = [];
-  for (let i = 0; i < cantidad; i++) {
-    // Distribución pseudoaleatoria determinista para evitar saltos entre montajes
-    const h1 = Math.abs(Math.sin((i + 1) * 12.9898) * 43758.5453) % 1;
-    const h2 = Math.abs(Math.sin((i + 1) * 78.233) * 43758.5453) % 1;
-    const h3 = Math.abs(Math.sin((i + 1) * 45.164) * 43758.5453) % 1;
-    lista.push({
-      xNorm: h1,
-      yNorm: h2,
-      fase: h3 * Math.PI * 2,
-      velocidadRel: 0.65 + (i % 5) * 0.14,
-      indiceColor: i % Math.max(1, totalColores),
-      tamano: i % 3 === 0 ? 2 : 1,
-    });
-  }
-  return lista;
-}
-
 /**
  * Motor visual en capas ("back" detrás de sprites, "front" delante de sprites) basado en patch-gg/pixelfx (MIT).
- * Gestiona proyectiles direccionales, impactos de las 8 afinidades, estados persistentes y clima de arena
+ * Gestiona dioramas vivos por arena, proyectiles direccionales, impactos de las 8 afinidades y 12 estados
  * a 30 FPS nativos pixel-art con cero re-renderizados de React por cuadro y pausa automática en segundo plano.
  */
 export function CapaVfxCombate({
@@ -272,34 +254,25 @@ export function CapaVfxCombate({
   const canvasBackRef = useRef<HTMLCanvasElement | null>(null);
   const canvasFrontRef = useRef<HTMLCanvasElement | null>(null);
 
+  const zonaIdRef = useRef<string | null | undefined>(zonaId);
   const geometriaRef = useRef<GeometriaInterna>(
-    calcularGeometriaInterna(dimensionesArena, posAliado, posRival),
+    calcularGeometriaInterna(zonaId, dimensionesArena, posAliado, posRival),
   );
   useEffect(() => {
-    geometriaRef.current = calcularGeometriaInterna(dimensionesArena, posAliado, posRival);
-  }, [dimensionesArena, posAliado, posRival]);
+    zonaIdRef.current = zonaId;
+    geometriaRef.current = calcularGeometriaInterna(
+      zonaId,
+      dimensionesArena,
+      posAliado,
+      posRival,
+    );
+  }, [zonaId, dimensionesArena, posAliado, posRival]);
 
   const impactosRef = useRef<EfectoImpactoVivo[]>([]);
   const proyectilesRef = useRef<ProyectilVivo[]>([]);
   const estadosVivosRef = useRef<Map<string, EfectoEstadoVivo>>(new Map());
   const siguienteIdRef = useRef(1);
   const movimientoReducidoRef = useRef(false);
-
-  const perfilAmbienteRef = useRef(resolverAmbienteArena(zonaId));
-  const coloresAmbienteRef = useRef<number[]>([]);
-  const brilloAmbienteRef = useRef<number>(hex("#fde047"));
-  const particulasAmbienteRef = useRef<ParticulaAmbiente[]>([]);
-
-  useEffect(() => {
-    const perfil = resolverAmbienteArena(zonaId);
-    perfilAmbienteRef.current = perfil;
-    coloresAmbienteRef.current = perfil.colores.map((c) => hex(c));
-    brilloAmbienteRef.current = hex(perfil.colorBrillo);
-    particulasAmbienteRef.current = generarParticulasAmbiente(
-      perfil.cantidad,
-      perfil.colores.length,
-    );
-  }, [zonaId]);
 
   // Reconciliación incremental de estados alterados persistentes (máximo 2 simultáneos por criatura)
   useEffect(() => {
@@ -483,43 +456,6 @@ export function CapaVfxCombate({
     };
     document.addEventListener("visibilitychange", alCambiarVisibilidad);
 
-    const dibujarAmbiente = (frame: PixelFxFrame, dt: number) => {
-      const perfil = perfilAmbienteRef.current;
-      const colores = coloresAmbienteRef.current;
-      const particulas = particulasAmbienteRef.current;
-      if (colores.length === 0 || particulas.length === 0) return;
-
-      tiempoAmbienteSeg += dt;
-      const p = painterFor(frame);
-      const brilloColor = brilloAmbienteRef.current;
-
-      for (const pt of particulas) {
-        pt.xNorm =
-          (pt.xNorm + (perfil.velocidadX * pt.velocidadRel * dt) / frame.w + 1) % 1;
-        pt.yNorm =
-          (pt.yNorm + (perfil.velocidadY * pt.velocidadRel * dt) / frame.h + 1) % 1;
-
-        const px =
-          pt.xNorm * frame.w +
-          Math.sin(tiempoAmbienteSeg * 1.4 + pt.fase) * perfil.oscilacionX;
-        const py = pt.yNorm * frame.h;
-
-        let alpha = 0.72;
-        if (perfil.parpadeo) {
-          alpha = 0.25 + 0.65 * (0.5 + 0.5 * Math.sin(tiempoAmbienteSeg * 3.1 + pt.fase));
-        }
-
-        const color = colores[pt.indiceColor % colores.length];
-        p.dot(px, py, color, alpha);
-        if (pt.tamano > 1 && perfil.tamanoMax > 1) {
-          p.dot(px + 1, py, color, alpha * 0.7);
-        }
-        if (perfil.intensidadBrillo > 0) {
-          p.glow(px, py, perfil.radioBrillo, brilloColor, perfil.intensidadBrillo * alpha);
-        }
-      }
-    };
-
     const tick = (ahora: number) => {
       rafId = window.requestAnimationFrame(tick);
       if (pausado || movimientoReducidoRef.current) {
@@ -543,8 +479,14 @@ export function CapaVfxCombate({
       clearFrame(frameBack);
       clearFrame(frameFront);
 
-      // 1. Partículas ambientales ligeras en capa trasera (detrás de sprites)
-      dibujarAmbiente(frameBack, dt);
+      // 1. Escenario pixel-art vivo calibrado a la ilustración real (lava, auroras, runas, tormenta, agua)
+      tiempoAmbienteSeg += dt;
+      dibujarEscenarioVivoArena(
+        frameBack,
+        zonaIdRef.current,
+        geo.proyectorEscenario,
+        tiempoAmbienteSeg,
+      );
 
       // 2. Estados alterados persistentes sobre ambos combatientes (capas back + front)
       for (const [clave, estadoVivo] of estadosVivosRef.current.entries()) {

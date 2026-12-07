@@ -4,9 +4,14 @@ import {
   construirSlotsTacticos,
   bloquesResonancia,
   describirEstado,
+  describirEfectividadMultiplicador,
   resolverBadgeEfectoMovimiento,
 } from "../src/lib/combate-tactico.ts";
-import { agruparEspeciesPorZona } from "../src/lib/catalogo-historial.ts";
+import {
+  agruparEspeciesPorZona,
+  TRADUCCION_ELEMENTOS,
+  obtenerAfinidadesCriatura,
+} from "../src/lib/catalogo-historial.ts";
 
 const mov = (slot: number, extra = {}) => ({ nombre: `M${slot}`, poder: 10, slot, ...extra });
 const movimientos = [1, 2, 3, 4].map((s) => mov(s));
@@ -123,4 +128,41 @@ test("el catalogo agrupa por zona y marca las legendarias", () => {
   assert.deepEqual(grupos.map((g) => g.zonaId), ["ZON-01", "ZON-05", "ZON-06"]);
   assert.deepEqual(grupos.map((g) => g.legendarias), [0, 1, 1]);
   assert.equal(grupos[1]?.especies[0]?.esLegendaria, true);
+});
+
+test("TRADUCCION_ELEMENTOS y obtenerAfinidadesCriatura soportan las 8 afinidades y doble afinidad (Subfase 10w)", () => {
+  assert.equal(Object.keys(TRADUCCION_ELEMENTOS).length, 8);
+  assert.equal(TRADUCCION_ELEMENTOS.hielo?.nombre, "Hielo");
+  assert.equal(TRADUCCION_ELEMENTOS.rayo?.nombre, "Rayo");
+
+  assert.deepEqual(obtenerAfinidadesCriatura("fuego", "hielo"), ["fuego", "hielo"]);
+  assert.deepEqual(obtenerAfinidadesCriatura("rayo", null, ["rayo", "sombra"]), ["rayo", "sombra"]);
+  assert.deepEqual(obtenerAfinidadesCriatura("agua", "agua"), ["agua"]);
+  assert.deepEqual(obtenerAfinidadesCriatura("desconocido", null), []);
+});
+
+test("describirEfectividadMultiplicador formatea 2.25, 1.5, 1.0, 0.75 y 0.5625 correctamente", () => {
+  const dev = describirEfectividadMultiplicador(2.25, "VENTAJA");
+  assert.equal(dev.esVentaja, true);
+  assert.equal(dev.textoChip, "¡x2.25!");
+  assert.equal(dev.etiquetaImpacto, "¡DEVASTADOR x2.25!");
+
+  const ven = describirEfectividadMultiplicador(1.5, "VENTAJA");
+  assert.equal(ven.esVentaja, true);
+  assert.equal(ven.textoChip, "¡EFICAZ!");
+  assert.equal(ven.etiquetaImpacto, "¡MUY EFICAZ x1.5!");
+
+  const neu = describirEfectividadMultiplicador(1.0, "NEUTRAL");
+  assert.equal(neu.esVentaja, false);
+  assert.equal(neu.esDesventaja, false);
+  assert.equal(neu.textoChip, null);
+
+  const res = describirEfectividadMultiplicador(0.75, "DESVENTAJA");
+  assert.equal(res.esDesventaja, true);
+  assert.equal(res.textoChip, "RESISTIDO");
+
+  const muyRes = describirEfectividadMultiplicador(0.5625, "DESVENTAJA");
+  assert.equal(muyRes.esDesventaja, true);
+  assert.equal(muyRes.textoChip, "RES. x0.56");
+  assert.equal(muyRes.etiquetaImpacto, "MUY RESISTIDO x0.56");
 });

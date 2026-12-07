@@ -10,6 +10,17 @@ import {
   resolverAmbienteArena,
   PALETAS_ELEMENTALES_VFX,
 } from "../src/lib/vfx-combate.ts";
+import {
+  EFECTO_ESCARCHA_AURA,
+  EFECTO_PARALISIS_ESTATICA,
+  EFECTO_QUEMADURA_BRASAS,
+} from "../src/lib/vfx-estados-pixel.ts";
+import { resolverBadgeEfectoMovimiento } from "../src/lib/combate-tactico.ts";
+import {
+  createFrame,
+  clearFrame,
+  createFx,
+} from "../src/vendor/pixelfx/core/index.js";
 
 test("resolverVfxAtaque cubre las 8 afinidades elementales y distingue M1 melé vs M4 Insignia", () => {
   // M1 físico cuerpo a cuerpo (Lobo Estepario - Mordisco)
@@ -33,7 +44,18 @@ test("resolverVfxAtaque cubre las 8 afinidades elementales y distingue M1 melé 
   });
   assert.equal(garraHielo.impacto.clave, "claw-swipe");
   assert.deepEqual(garraHielo.impacto.palette, PALETAS_ELEMENTALES_VFX.hielo);
-  assert.equal(garraHielo.impactoExtra?.clave, "ice-crystal");
+  assert.equal(garraHielo.impactoExtra?.clave, "mana-burst");
+
+  // Ataque elemental de fuego acota altura del pilar para no salirse por el borde superior
+  const vaporHirviente = resolverVfxAtaque({
+    nombre: "Vapor Hirviente",
+    elemento: "fuego",
+    efecto: "QUEMADURA",
+    tipoAccion: "Ataque a distancia",
+    slot: 2,
+  });
+  assert.equal(vaporHirviente.impacto.clave, "flame-pillar");
+  assert.equal(Number(vaporHirviente.impacto.opcionesExtra?.height), 68);
 
   // M4 Legendario de Behir (Relámpago del Abismo - rayo, x2.25 devastador)
   const relampagoAbismo = resolverVfxAtaque({
@@ -116,11 +138,40 @@ test("resolverVfxEstado, curacion y captura cubren los 6 estados alterados y las
     assert.ok(spec.velocidad > 0);
     assert.ok(spec.light > 0);
   }
-  assert.equal(resolverVfxEstado("QUEMADURA").clave, "spirit-flame");
+  assert.equal(resolverVfxEstado("QUEMADURA").clave, "quemadura-brasas");
   assert.equal(resolverVfxEstado("VENENO").clave, "poison-cloud");
-  assert.equal(resolverVfxEstado("ESCARCHA").clave, "ice-crystal");
-  assert.equal(resolverVfxEstado("PARALISIS").clave, "spark-arc");
+  assert.equal(resolverVfxEstado("ESCARCHA").clave, "escarcha-aura");
+  assert.equal(resolverVfxEstado("PARALISIS").clave, "paralisis-estatica");
   assert.equal(resolverVfxEstado("BASTION").clave, "rune-circle");
+
+  // Verificación real de píxeles: los 3 estados propios dibujan back+front y dejan despejado el centro de QUEMADURA
+  const frameBack = createFrame(96, 96);
+  const frameFront = createFrame(96, 96);
+  for (const mod of [EFECTO_PARALISIS_ESTATICA, EFECTO_QUEMADURA_BRASAS, EFECTO_ESCARCHA_AURA]) {
+    const fx = createFx(mod, { x: 48, y: 64, seed: 7 });
+    fx.update(0.35);
+    clearFrame(frameBack);
+    clearFrame(frameFront);
+    fx.draw(frameBack, "back");
+    fx.draw(frameFront, "front");
+    const pixelesBack = frameBack.color.filter((v: number) => v !== 0).length + frameBack.light.filter((v: number) => v !== 0).length;
+    const pixelesFront = frameFront.color.filter((v: number) => v !== 0).length + frameFront.light.filter((v: number) => v !== 0).length;
+    assert.ok(pixelesBack > 0, `El módulo ${mod.meta?.name} debe renderizar capa back`);
+    assert.ok(pixelesFront > 0, `El módulo ${mod.meta?.name} debe renderizar capa front`);
+  }
+
+  // En QUEMADURA la capa frontal deja el centro del cuerpo (x en [44..52], y en [44..58]) libre de llamas opacas
+  const fxQuema = createFx(EFECTO_QUEMADURA_BRASAS, { x: 48, y: 64, seed: 11 });
+  fxQuema.update(0.5);
+  clearFrame(frameFront);
+  fxQuema.draw(frameFront, "front");
+  let centroTapado = 0;
+  for (let y = 44; y <= 58; y++) {
+    for (let x = 44; x <= 52; x++) {
+      if (frameFront.color[y * 96 + x] !== 0) centroTapado++;
+    }
+  }
+  assert.equal(centroTapado, 0, "QUEMADURA no debe tapar el centro del sprite en capa front");
 
   assert.equal(resolverVfxCuracion().clave, "healing-bloom");
   assert.equal(resolverVfxCaptura("sintonizar").clave, "rune-circle");
@@ -173,6 +224,31 @@ test("CapaVfxCombate y PantallaCombate respetan licencia MIT, capas back/front y
   );
   assert.ok(combateSrc.includes("<CapaVfxCombate"));
   assert.ok(combateSrc.includes("anim-flash-impacto"));
+  assert.ok(combateSrc.includes("absolute inset-x-0 top-0"));
   assert.equal(combateSrc.includes("setProyectilActivo"), false);
   assert.equal(combateSrc.includes("setImpactoVisual"), false);
+
+  // Coherencia UI de afinidades y eliminación de badge duplicado [LUZ] [LUZ] (Subfase 10y)
+  const badgeLuz = resolverBadgeEfectoMovimiento("LUZ");
+  assert.equal(badgeLuz?.nombre, "Sanación");
+  assert.equal(badgeLuz?.icono, "HeartPulse");
+
+  const catalogoSrc = fs.readFileSync(
+    path.resolve(process.cwd(), "src/paginas/PantallaCatalogo.tsx"),
+    "utf8",
+  );
+  assert.ok(catalogoSrc.includes("Afinidad de especie:"));
+  assert.ok(catalogoSrc.includes("Elemento propio por ataque"));
+
+  const equipoSrc = fs.readFileSync(
+    path.resolve(process.cwd(), "src/paginas/PantallaEquipo.tsx"),
+    "utf8",
+  );
+  assert.ok(equipoSrc.includes("obtenerAfinidadesCriatura"));
+
+  const almacenSrc = fs.readFileSync(
+    path.resolve(process.cwd(), "src/paginas/PantallaAlmacen.tsx"),
+    "utf8",
+  );
+  assert.ok(almacenSrc.includes("obtenerAfinidadesCriatura"));
 });

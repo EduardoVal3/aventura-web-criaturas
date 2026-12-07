@@ -2538,3 +2538,38 @@ Al probar la aplicación desplegada en teléfonos reales y auditar el código fu
 - **Pruebas unitarias Web (`pnpm --filter web test`):** **122 de 122 pruebas aprobadas** (`0` fallos), cubriendo las 8 afinidades, `obtenerAfinidadesCriatura` y `describirEfectividadMultiplicador`.
 - **Linter y Compilación (`pnpm --filter web lint`, `pnpm --filter web build`, `nest build`):** `0` errores de linter (`34` advertencias preexistentes, `0` nuevas), `0` errores de TypeScript y compilación de producción limpia en `apps/web` y `apps/api`.
 
+---
+
+## 43. Sub-Fase 10x: Motor VFX Pixel Art de Combate con `pixelfx` (`funcionalidad/fase-10x-combate-vfx-pixelfx`)
+
+### 43.1 Diagnóstico Inicial y Auditoría Impeccable
+
+1. **Combate visualmente estático frente al resto de Aethelgard:** Mientras el Hub contaba con un mapa 2D animado y una transición cinematográfica 16-bit, los intercambios en [PantallaCombate.tsx](file:///c:/Users/USER/Desktop/projects/Proyecto%20Integrador%20ISC305%20Aventura%20Web%20Criaturas/apps/web/src/paginas/PantallaCombate.tsx) seguían representándose con pequeños bloques `div` CSS (`proyectilActivo`, `impactoVisual`, `auraAliado`), sin profundidad delante/detrás de los sprites, sin diferenciación real entre las 8 afinidades elementales, sin señalización visual persistente de estados alterados sobre la criatura afectada y sin ambientación de bioma en la arena.
+2. **Riesgo visual de degradar sprites `.webp` `512×512` a `64×64`:** La auditoría estética descartó pixelar dinámicamente los 30 sprites `.webp` en un `<canvas>` de `64×64`, pues el muestreo *nearest-neighbor* introduce *mixels*, borra el detalle del arte 16/32-bit y desentona con las 6 arenas `800×450`.
+3. **Resiliencia de compilación y saneamiento de efectos externos:** Varios efectos de `patch-gg/pixelfx` acceden a `o.actor` y dibujan un maniquí de prueba, y los efectos de clima originales oscurecen el fondo completo; además, depender de una instalación `github:` en `package.json` podía romper despliegues en Docker/Render/Cloudflare Pages.
+
+### 43.2 Mejoras Implementadas
+
+#### A. Identidad Retro y Arquitectura de Doble Capa `back` / `front` (`D-25`)
+- **Vendoring curado MIT (`apps/web/src/vendor/pixelfx/`):** Se incorporó el núcleo mínimo de `patch-gg/pixelfx` (`frame.js`, `palette.js`, `painter.js`, `rng.js`, `index.js`), 10 módulos `_lib.js`, el archivo `LICENSE` original y **31 efectos auditados con `usesActor = false`** (cero maniquíes de prueba), tipados estrictamente en [pixelfx.d.ts](file:///c:/Users/USER/Desktop/projects/Proyecto%20Integrador%20ISC305%20Aventura%20Web%20Criaturas/apps/web/src/types/pixelfx.d.ts) y excluidos de reglas de estilo en `.oxlintrc.json`.
+- **Resolvedor puro de 8 afinidades, estados y biomas ([vfx-combate.ts](file:///c:/Users/USER/Desktop/projects/Proyecto%20Integrador%20ISC305%20Aventura%20Web%20Criaturas/apps/web/src/lib/vfx-combate.ts)):** Despacha sin dependencias DOM el VFX exacto por `(elementoMovimiento, categoria, efecto, esInsignia)` para las 8 afinidades (`fisico`, `fuego`, `agua`, `natura`, `hielo`, `rayo`, `sombra`, `luz`), diferenciando ataques melé `M1` (`sword-slash`, `cross-slash`, `claw-rend`, `heavy-impact`), proyectiles direccionales (`fireball`, `arrow`, `energy-bolt`, `ice-shard`, `spark-bolt`, `shadow-bolt`, `light-orb`), clímax `M4` Insignia (`meteor`, `flame-pillar`, `frost-nova`, `lightning-strike`, `dark-explosion`, `holy-pillar`, `smite`), estados alterados persistentes (`QUEMADURA`, `VENENO`, `PARALISIS`, `ESCARCHA`, `PETRIFICACION`, `BASTION`), curación (`heal-burst`), 3 fases de captura (`magic-circle`, `rune-ring`, `star-burst`) y clima sutil por zona (`ZON-01` a `ZON-06`).
+- **Doble lienzo pixel-art transparente ([CapaVfxCombate.tsx](file:///c:/Users/USER/Desktop/projects/Proyecto%20Integrador%20ISC305%20Aventura%20Web%20Criaturas/apps/web/src/components/combate/CapaVfxCombate.tsx)):** Dos `<canvas>` `pointer-events-none` con `imageRendering: pixelated` —capa `back` (`z-[5]`, detrás de los sprites `z-10`) y capa `front` (`z-[15]`, delante de los sprites y por debajo del HUD `z-20`)— manteniendo intactos los 30 sprites `.webp` nítidos. Opera a 30 FPS nativos en un único `requestAnimationFrame` sin `setState` por cuadro, pausa automática con `visibilitychange`, límite de 2 bucles de estado simultáneos por criatura y degradación limpia ante `prefers-reduced-motion: reduce`.
+
+#### B. Componentes Táctiles `8bitcn/ui`, Integración en Arena y Atribución MIT
+- **Coreografía completa en [PantallaCombate.tsx](file:///c:/Users/USER/Desktop/projects/Proyecto%20Integrador%20ISC305%20Aventura%20Web%20Criaturas/apps/web/src/paginas/PantallaCombate.tsx) e [index.css](file:///c:/Users/USER/Desktop/projects/Proyecto%20Integrador%20ISC305%20Aventura%20Web%20Criaturas/apps/web/src/index.css):** Se retiraron los antiguos `div` CSS cuadrados (`proyectilActivo`, `impactoVisual`, `auraAliado`) y se conectó `refVfxArena` (`ControladorVfxCombate`) a ataques del jugador, contraataques rivales, daño periódico DoT, uso de pociones de curación y la secuencia translúcida de captura con talismán. Se añadió `.anim-flash-impacto` (`@keyframes flash-impacto`) sobre la silueta receptora al recibir daño, preservando el bloqueo contra doble clic, `aria-busy`, el diseño responsive y la ausencia total de emojis (`R1`).
+- **Créditos MIT ([PaginaCreditos.tsx](file:///c:/Users/USER/Desktop/projects/Proyecto%20Integrador%20ISC305%20Aventura%20Web%20Criaturas/apps/web/src/paginas/PaginaCreditos.tsx)):** Se añadió tarjeta dedicada `8bitcn/ui` reconociendo la licencia MIT de `patch-gg/pixelfx` (`Copyright (c) 2026 Patch & Hugo Duprez`, cero emojis ni símbolos unicode bloqueados por `R1`).
+
+#### C. Integración Multimedia y Audio Retro Centralizado (`assets.ts`)
+- Los efectos visuales se sincronizan con la síntesis Web Audio API existente (`atacar`, `eficaz`, `resistido`, `furia`, `curar`, `captura`, `exito`, `error`) sin abrir contextos de audio adicionales ni introducir archivos multimedia externos.
+
+#### D. Reglas de Servidor y Cero Alteración de Contratos
+- El motor VFX opera íntegramente como capa presentacional en `apps/web` leyendo el resultado autoritativo (`elementoMovimiento`, `esInsignia`, `estadosAliada`, `estadosRival`, `efectividad`, desenlace de captura) emitido por `apps/api`; ninguna ruta, DTO ni invariante del servidor fue alterada.
+
+### 43.3 Verificación de Calidad y Cero Regresiones
+
+- **Pruebas unitarias Web (`pnpm --filter web test`):** **126 de 126 pruebas aprobadas** (`0` fallos en `1729 ms`), incorporando [verificacion-vfx-combate.spec.ts](file:///c:/Users/USER/Desktop/projects/Proyecto%20Integrador%20ISC305%20Aventura%20Web%20Criaturas/apps/web/test/verificacion-vfx-combate.spec.ts) (cobertura de las 8 afinidades, distinción `M1` melé vs `M4` Insignia incluyendo `remorhaz-glaciar`, los 6 estados alterados, curación, 3 fases de captura, los 6 biomas de arena, presencia de `LICENSE` MIT, integración de `CapaVfxCombate` y `prefers-reduced-motion`).
+- **Linter Web (`pnpm --filter web lint`):** `oxlint` finalizó con **`0` errores y `34` advertencias preexistentes** (`0` advertencias nuevas sobre `103` archivos en `339 ms`).
+- **Compilación de Producción Web (`pnpm --filter web build`):** Compilación limpia (`tsc -b && vite build`, `2225` módulos transformados, `index.js` `399.84 kB` gzip).
+- **Pruebas unitarias API (`pnpm --filter api test`):** **146 de 146 pruebas aprobadas** en `44` suites (`0` fallos).
+
+

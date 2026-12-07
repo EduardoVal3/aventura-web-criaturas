@@ -58,6 +58,9 @@ import {
   Sparkles,
   Flame,
   Skull,
+  Droplets,
+  Ghost,
+  EyeOff,
   Snowflake,
   Zap,
   ShieldAlert,
@@ -78,16 +81,29 @@ import {
   Compass,
 } from "lucide-react";
 import { useAutenticacion } from "@/contextos/ContextoAutenticacion";
-import { TRADUCCION_ELEMENTOS } from "@/lib/catalogo-historial";
+import {
+  TRADUCCION_ELEMENTOS,
+  obtenerAfinidadesCriatura,
+} from "@/lib/catalogo-historial";
 import {
   construirSlotsTacticos,
-  ETIQUETA_EFECTIVIDAD,
+  describirEfectividadMultiplicador,
   sonidoDeGolpe,
   resolverBadgeEfectoMovimiento,
   describirEstado,
   type TipoIconoEfecto,
 } from "@/lib/combate-tactico";
 import { BattlefieldBackground } from "@/components/combate/BattlefieldBackground";
+import {
+  CapaVfxCombate,
+  type ControladorVfxCombate,
+} from "@/components/combate/CapaVfxCombate";
+import {
+  resolverVfxAtaque,
+  resolverVfxCaptura,
+  resolverVfxCuracion,
+  resolverVfxPulsoDot,
+} from "@/lib/vfx-combate";
 
 const ICONOS_EFECTO_LUCIDE: Record<
   TipoIconoEfecto,
@@ -95,6 +111,9 @@ const ICONOS_EFECTO_LUCIDE: Record<
 > = {
   Flame,
   Skull,
+  Droplets,
+  Ghost,
+  EyeOff,
   Snowflake,
   Zap,
   ShieldAlert,
@@ -112,6 +131,9 @@ const ICONOS_ESTADO: Record<
 > = {
   Flame,
   Skull,
+  Droplets,
+  Ghost,
+  EyeOff,
   Snowflake,
   Zap,
   ShieldAlert,
@@ -157,19 +179,11 @@ export function PantallaCombate() {
   const [sacudidaArena, setSacudidaArena] = useState(false);
   const [zoomArena, setZoomArena] = useState(false);
   const [climaxInsignia, setClimaxInsignia] = useState(false);
-  const [proyectilActivo, setProyectilActivo] = useState<{
-    direccion: "aliado-a-rival" | "rival-a-aliado";
-    claseColor: string;
-  } | null>(null);
-  const [impactoVisual, setImpactoVisual] = useState<{
-    objetivo: "rival" | "aliado";
-    claseColor: string;
-  } | null>(null);
-  const [auraAliado, setAuraAliado] = useState(false);
   const [avisoAtaqueRival, setAvisoAtaqueRival] = useState<string | null>(null);
   const [curacionFlotanteAliado, setCuracionFlotanteAliado] = useState<number | null>(null);
   const [secuenciaCaptura, setSecuenciaCaptura] = useState(false);
   const [esPlaceholderAliado, setEsPlaceholderAliado] = useState(false);
+  const refVfxArena = useRef<ControladorVfxCombate | null>(null);
 
   // Recompensas y resolución
   const [porcentajeXp, setPorcentajeXp] = useState(0);
@@ -377,9 +391,10 @@ export function PantallaCombate() {
   const resolverEtiquetaImpacto = (accion?: AccionCombate | null): string | null => {
     if (!accion) return null;
     if (accion.esInsignia) return "¡INSIGNIA!";
-    if (accion.efectividad === "VENTAJA") return "¡MUY EFICAZ x1.5!";
-    if (accion.efectividad === "DESVENTAJA") return "RESISTIDO x0.75";
-    return null;
+    return describirEfectividadMultiplicador(
+      accion.multiplicadorAfinidad,
+      accion.efectividad,
+    ).etiquetaImpacto;
   };
 
   type CoreografiaCarta = "INSIGNIA" | "DEFENSIVO" | "ELEMENTAL" | "FISICO";
@@ -403,30 +418,13 @@ export function PantallaCombate() {
     return "FISICO";
   };
 
-  const colorProyectilPorAfinidad = (afinidad?: string | null): string => {
-    switch (afinidad) {
-      case "fuego":
-        return "bg-orange-400 border-red-700 shadow-[0_0_12px_#fb923c]";
-      case "agua":
-        return "bg-cyan-300 border-blue-700 shadow-[0_0_12px_#22d3ee]";
-      case "natura":
-        return "bg-emerald-400 border-green-800 shadow-[0_0_12px_#34d399]";
-      case "sombra":
-        return "bg-purple-400 border-purple-900 shadow-[0_0_12px_#c084fc]";
-      case "luz":
-        return "bg-amber-300 border-yellow-700 shadow-[0_0_12px_#fcd34d]";
-      default:
-        return "bg-slate-200 border-slate-700 shadow-[0_0_10px_#e2e8f0]";
-    }
-  };
-
-  // Auxiliar unificado para animar contraataque rival y efectos fin de turno (DoT)
+  // Auxiliar unificado para animar contraataque rival y efectos fin de turno (DoT) con pixelfx
   const reproducirContraataqueYDoT = async (
     contraataque: AccionCombate | null | undefined,
     efectosFinDeTurno: EfectoFinDeTurno[] = [],
   ) => {
     if (contraataque && aliado) {
-      await new Promise((resolver) => setTimeout(resolver, 600));
+      await new Promise((resolver) => setTimeout(resolver, 520));
 
       if (contraataque.perdioTurno) {
         setAvisoAtaqueRival(`${rival?.nombre ?? "El rival"} perdió su turno`);
@@ -434,31 +432,56 @@ export function PantallaCombate() {
         await new Promise((resolver) => setTimeout(resolver, 480));
         setAvisoAtaqueRival(null);
       } else {
+        const planVfxRival = resolverVfxAtaque({
+          nombre: contraataque.movimiento,
+          elemento: contraataque.elementoMovimiento ?? rival?.afinidad,
+          estadoAplicado: contraataque.estadoAplicado,
+          esInsignia: Boolean(contraataque.esInsignia),
+          multiplicadorAfinidad: contraataque.multiplicadorAfinidad,
+        });
+
         setAvisoAtaqueRival(`${rival?.nombre ?? "Rival"} usa ${contraataque.movimiento}`);
         setAnimacionRival("scale-110 brightness-125");
-        await new Promise((resolver) => setTimeout(resolver, 420));
-
-        setAnimacionRival("anim-embestida-rival");
-        setProyectilActivo({
-          direccion: "rival-a-aliado",
-          claseColor: colorProyectilPorAfinidad(rival?.afinidad),
-        });
         await new Promise((resolver) => setTimeout(resolver, 360));
-        setProyectilActivo(null);
-        setAnimacionRival("");
-        setAvisoAtaqueRival(null);
 
-        reproducirSonido(sonidoDeGolpe(contraataque));
-        setImpactoVisual({
-          objetivo: "aliado",
-          claseColor: colorProyectilPorAfinidad(rival?.afinidad),
-        });
-        setTimeout(() => setImpactoVisual(null), 320);
-        setAnimacionAliado("anim-sacudida anim-parpadeo-dano");
+        if (planVfxRival.sobreLanzador) {
+          refVfxArena.current?.reproducirImpacto("rival", planVfxRival.impacto, "rival");
+          if (planVfxRival.impactoExtra) {
+            refVfxArena.current?.reproducirImpacto("rival", planVfxRival.impactoExtra, "rival");
+          }
+          await new Promise((resolver) => setTimeout(resolver, 340));
+          setAnimacionRival("");
+          setAvisoAtaqueRival(null);
+        } else {
+          if (planVfxRival.proyectil) {
+            setAnimacionRival("scale-105");
+            refVfxArena.current?.lanzarProyectil("rival", "aliado", planVfxRival.proyectil);
+            await new Promise((resolver) =>
+              setTimeout(resolver, planVfxRival.proyectil!.duracionMs),
+            );
+          } else {
+            setAnimacionRival("anim-embestida-rival");
+            await new Promise((resolver) => setTimeout(resolver, 240));
+          }
+          setAnimacionRival("");
+          setAvisoAtaqueRival(null);
+
+          reproducirSonido(sonidoDeGolpe(contraataque));
+          refVfxArena.current?.reproducirImpacto("aliado", planVfxRival.impacto, "rival");
+          if (planVfxRival.impactoExtra) {
+            refVfxArena.current?.reproducirImpacto("aliado", planVfxRival.impactoExtra, "rival");
+          }
+          setAnimacionAliado("anim-flash-impacto anim-sacudida");
+        }
+
         setDanoFlotanteAliado(contraataque.danoCausado);
         setEtiquetaFlotanteAliado(resolverEtiquetaImpacto(contraataque));
 
-        if (contraataque.efectividad === "VENTAJA" || contraataque.esInsignia) {
+        if (
+          contraataque.efectividad === "VENTAJA" ||
+          contraataque.esInsignia ||
+          (contraataque.multiplicadorAfinidad ?? 1) >= 2.0
+        ) {
           setSacudidaArena(true);
           setZoomArena(true);
           setTimeout(() => {
@@ -486,8 +509,11 @@ export function PantallaCombate() {
         await new Promise((resolver) => setTimeout(resolver, 400));
         reproducirSonido("dot");
 
+        const vfxDot = resolverVfxPulsoDot(efecto.codigo);
+
         if (efecto.objetivo === "ALIADA") {
-          setAnimacionAliado("anim-parpadeo-dano");
+          refVfxArena.current?.reproducirImpacto("aliado", vfxDot);
+          setAnimacionAliado("anim-flash-impacto anim-parpadeo-dano");
           setDanoFlotanteAliado(efecto.dano);
           setAliado((prev) =>
             prev ? { ...prev, hpActual: Math.max(0, efecto.hpRestante) } : null,
@@ -497,7 +523,8 @@ export function PantallaCombate() {
             setDanoFlotanteAliado(null);
           }, 450);
         } else {
-          setAnimacionRival("anim-parpadeo-dano");
+          refVfxArena.current?.reproducirImpacto("rival", vfxDot);
+          setAnimacionRival("anim-flash-impacto anim-parpadeo-dano");
           setDanoFlotanteRival(efecto.dano);
           setRival((prev) =>
             prev ? { ...prev, hpActual: Math.max(0, efecto.hpRestante) } : null,
@@ -535,61 +562,74 @@ export function PantallaCombate() {
         setBitacoraCombate((prev) => [mensajeJugador, ...prev]);
       }
 
-      // Animación de impacto del jugador sobre el rival diferenciada por carta
+      // Animación de impacto del jugador sobre el rival con motor pixel-art pixelfx
       const movSeleccionado = aliado?.movimientos?.[movimientoIndice];
-      const coreografia = clasificarCoreografiaMovimiento(
-        movSeleccionado,
-        Boolean(resultado.accionJugador?.esInsignia || movimientoIndice === 3),
-      );
 
       const animarImpactoJugador = async () => {
         if (!resultado.accionJugador) return;
         if (resultado.accionJugador.perdioTurno) {
           reproducirSonido("error");
         } else {
-          if (coreografia === "INSIGNIA") {
+          const planVfx = resolverVfxAtaque({
+            nombre: movSeleccionado?.nombre ?? resultado.accionJugador.movimiento,
+            elemento:
+              resultado.accionJugador.elementoMovimiento ??
+              movSeleccionado?.elemento ??
+              aliado?.afinidad,
+            efecto: movSeleccionado?.efecto,
+            estadoAplicado: resultado.accionJugador.estadoAplicado,
+            tipoAccion: movSeleccionado?.tipoAccion,
+            slot: movSeleccionado?.slot ?? movimientoIndice + 1,
+            esInsignia: Boolean(resultado.accionJugador.esInsignia || movimientoIndice === 3),
+            multiplicadorAfinidad: resultado.accionJugador.multiplicadorAfinidad,
+          });
+
+          if (planVfx.intensidadClimax === "INSIGNIA") {
             setClimaxInsignia(true);
             setZoomArena(true);
-            setProyectilActivo({
-              direccion: "aliado-a-rival",
-              claseColor: "bg-amber-300 border-amber-600 shadow-[0_0_16px_#fbbf24]",
-            });
-            await new Promise((resolver) => setTimeout(resolver, 280));
-            setProyectilActivo(null);
-            setClimaxInsignia(false);
-          } else if (coreografia === "DEFENSIVO") {
-            setAuraAliado(true);
-            await new Promise((resolver) => setTimeout(resolver, 260));
-            setAuraAliado(false);
-          } else if (coreografia === "ELEMENTAL") {
-            setProyectilActivo({
-              direccion: "aliado-a-rival",
-              claseColor: colorProyectilPorAfinidad(aliado?.afinidad),
-            });
-            await new Promise((resolver) => setTimeout(resolver, 240));
-            setProyectilActivo(null);
+          }
+
+          if (planVfx.sobreLanzador) {
+            refVfxArena.current?.reproducirImpacto("aliado", planVfx.impacto, "aliado");
+            if (planVfx.impactoExtra) {
+              refVfxArena.current?.reproducirImpacto("aliado", planVfx.impactoExtra, "aliado");
+            }
+            await new Promise((resolver) => setTimeout(resolver, 320));
           } else {
-            setAnimacionAliado("anim-embestida-aliado");
-            await new Promise((resolver) => setTimeout(resolver, 220));
-            setAnimacionAliado("");
+            if (planVfx.proyectil) {
+              setAnimacionAliado("scale-105");
+              refVfxArena.current?.lanzarProyectil("aliado", "rival", planVfx.proyectil);
+              await new Promise((resolver) =>
+                setTimeout(resolver, planVfx.proyectil!.duracionMs),
+              );
+              setAnimacionAliado("");
+            } else {
+              setAnimacionAliado("anim-embestida-aliado");
+              await new Promise((resolver) => setTimeout(resolver, 220));
+              setAnimacionAliado("");
+            }
+
+            refVfxArena.current?.reproducirImpacto("rival", planVfx.impacto, "aliado");
+            if (planVfx.impactoExtra) {
+              refVfxArena.current?.reproducirImpacto("rival", planVfx.impactoExtra, "aliado");
+            }
+          }
+
+          if (planVfx.intensidadClimax === "INSIGNIA") {
+            setClimaxInsignia(false);
           }
 
           reproducirSonido(sonidoDeGolpe(resultado.accionJugador));
-          setImpactoVisual({
-            objetivo: "rival",
-            claseColor:
-              coreografia === "INSIGNIA"
-                ? "bg-amber-300 border-amber-500 shadow-[0_0_20px_#fbbf24]"
-                : colorProyectilPorAfinidad(aliado?.afinidad),
-          });
-          setTimeout(() => setImpactoVisual(null), 320);
-          setAnimacionRival("anim-sacudida anim-parpadeo-dano");
+          if (!planVfx.sobreLanzador || resultado.accionJugador.danoCausado > 0) {
+            setAnimacionRival("anim-flash-impacto anim-sacudida");
+          }
           setDanoFlotanteRival(resultado.accionJugador.danoCausado);
           setEtiquetaFlotanteRival(resolverEtiquetaImpacto(resultado.accionJugador));
 
           if (
             resultado.accionJugador.efectividad === "VENTAJA" ||
-            resultado.accionJugador.esInsignia
+            resultado.accionJugador.esInsignia ||
+            (resultado.accionJugador.multiplicadorAfinidad ?? 1) >= 2.0
           ) {
             setSacudidaArena(true);
             setZoomArena(true);
@@ -609,12 +649,15 @@ export function PantallaCombate() {
             });
           }
 
-          // Si el ataque del jugador curó vitalidad, reflejar en pantalla
+          // Si el ataque del jugador curó vitalidad (Drenaje/Regeneración/Luz), reflejar VFX y HP
           if (
             typeof resultado.hpRestanteAliada === "number" &&
             aliado &&
             resultado.hpRestanteAliada > aliado.hpActual
           ) {
+            if (!planVfx.sobreLanzador) {
+              refVfxArena.current?.reproducirImpacto("aliado", resolverVfxCuracion(), "aliado");
+            }
             setAliado({
               ...aliado,
               hpActual: Math.min(aliado.hpMaximo, resultado.hpRestanteAliada),
@@ -788,6 +831,7 @@ export function PantallaCombate() {
 
       const curacionEfectiva = resultado.hpNuevo - resultado.hpPrevio;
       reproducirSonido("exito");
+      refVfxArena.current?.reproducirImpacto("aliado", resolverVfxCuracion(), "aliado");
       setAnimacionAliado("anim-restauracion-salud");
       setCuracionFlotanteAliado(curacionEfectiva);
 
@@ -871,6 +915,7 @@ export function PantallaCombate() {
     setProcesandoAccion(true);
     setSecuenciaCaptura(true);
     reproducirSonido("seleccionar");
+    refVfxArena.current?.reproducirImpacto("rival", resolverVfxCaptura("sintonizar"), "aliado");
 
     await new Promise((resolver) => setTimeout(resolver, 1200));
 
@@ -885,6 +930,7 @@ export function PantallaCombate() {
 
       if (resultado.exito) {
         reproducirSonido("captura");
+        refVfxArena.current?.reproducirImpacto("rival", resolverVfxCaptura("exito"), "aliado");
         const destino = resultado.destinoCaptura === "EQUIPO" ? "tu equipo activo" : "el almacén";
         toast.success(`¡Captura exitosa! Criatura enviada a ${destino}.`);
 
@@ -898,6 +944,7 @@ export function PantallaCombate() {
         }
       } else {
         reproducirSonido("error");
+        refVfxArena.current?.reproducirImpacto("rival", resolverVfxCaptura("fallo"), "aliado");
         toast.error(resultado.mensaje || "El talismán falló y la criatura se resistió.");
 
         if (resultado.mensajes && resultado.mensajes.length > 0) {
@@ -1048,6 +1095,20 @@ export function PantallaCombate() {
     (c) => c.criaturaId !== aliado.criaturaId && c.hpActual > 0,
   ).length;
   const etiquetaCruce = encuentro?.efectividadAliadaSobreRival?.etiqueta;
+  const infoCruceGlobal = describirEfectividadMultiplicador(
+    encuentro?.efectividadAliadaSobreRival?.multiplicador,
+    etiquetaCruce as "VENTAJA" | "DESVENTAJA" | "NEUTRAL" | undefined,
+  );
+  const afinidadesRival = obtenerAfinidadesCriatura(
+    rival.afinidad,
+    rival.afinidadSecundaria,
+    rival.afinidades,
+  );
+  const afinidadesAliado = obtenerAfinidadesCriatura(
+    aliado.afinidad,
+    aliado.afinidadSecundaria,
+    aliado.afinidades,
+  );
 
   const zonaCombateId = obtenerSlugZonaPorCriatura(rival.slug);
   const calibracionArena = obtenerCalibracionArena(zonaCombateId);
@@ -1057,16 +1118,16 @@ export function PantallaCombate() {
     calibracionArena.foco,
     dimensionesArena,
     esVistaCompacta
-      ? { margenX: 46, margenSuperior: 78, margenInferior: 20 }
-      : { margenX: 64, margenSuperior: 112, margenInferior: 24 },
+      ? { margenX: 46, margenSuperior: 114, margenInferior: 20 }
+      : { margenX: 64, margenSuperior: 148, margenInferior: 24 },
   );
   const posAliado = proyectarPlataformaEnArena(
     calibracionArena.aliado,
     calibracionArena.foco,
     dimensionesArena,
     esVistaCompacta
-      ? { margenX: 52, margenSuperior: 96, margenInferior: 6 }
-      : { margenX: 76, margenSuperior: 130, margenInferior: 8 },
+      ? { margenX: 52, margenSuperior: 132, margenInferior: 6 }
+      : { margenX: 76, margenSuperior: 166, margenInferior: 8 },
   );
 
   return (
@@ -1077,32 +1138,32 @@ export function PantallaCombate() {
         objectPosition={`${calibracionArena.foco.x}% ${calibracionArena.foco.y}%`}
         className="flex-1 w-full relative min-h-0"
       >
-        {/* Cabecera Superior: Afinidad de Cruce (solo móvil), Indicador Ornato de Turno y Botón de Pausa */}
-        <div className="flex items-center justify-between gap-1.5 px-2.5 sm:px-3 md:px-6 pt-zona-segura pb-1 sm:pt-2.5 z-20 bg-gradient-to-b from-black/60 via-black/25 to-transparent sm:bg-none">
-          <div className="min-w-8 flex items-center shrink-0">
-            {etiquetaCruce === "VENTAJA" && (
+        {/* Cabecera Superior Flotante (absolute top-0 para que la arena y los VFX lleguen hasta el borde superior sin cortes) */}
+        <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-1.5 px-2.5 sm:px-3 md:px-6 pt-zona-segura pb-1 sm:pt-2.5 z-30 pointer-events-none bg-gradient-to-b from-black/50 via-black/15 to-transparent sm:bg-none">
+          <div className="min-w-8 flex items-center shrink-0 pointer-events-auto">
+            {infoCruceGlobal.esVentaja && infoCruceGlobal.textoCompacto && (
               <span
-                title="Ventaja elemental (x1.5)"
+                title={`Ventaja elemental (${infoCruceGlobal.textoCompacto})`}
                 className="sm:hidden inline-flex items-center gap-0.5 px-1 py-1 bg-emerald-950/90 border-2 border-emerald-400 text-emerald-300 shadow-[2px_2px_0_0_#000] retro text-[6px]"
               >
                 <ChevronsUp className="size-2.5 shrink-0" aria-hidden="true" />
-                <span>x1.5</span>
+                <span>{infoCruceGlobal.textoCompacto}</span>
               </span>
             )}
-            {etiquetaCruce === "DESVENTAJA" && (
+            {infoCruceGlobal.esDesventaja && infoCruceGlobal.textoCompacto && (
               <span
-                title="Desventaja elemental (x0.75)"
+                title={`Desventaja elemental (${infoCruceGlobal.textoCompacto})`}
                 className="sm:hidden inline-flex items-center gap-0.5 px-1 py-1 bg-amber-950/90 border-2 border-amber-400 text-amber-300 shadow-[2px_2px_0_0_#000] retro text-[6px]"
               >
                 <ChevronsDown className="size-2.5 shrink-0" aria-hidden="true" />
-                <span>x0.75</span>
+                <span>{infoCruceGlobal.textoCompacto}</span>
               </span>
             )}
           </div>
 
           {/* Pastilla Central Ornada de Turno Retro */}
           <div
-            className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 bg-[#0b1424]/95 border-2 shadow-[inset_0_1px_0_rgba(255,215,0,0.3),2px_2px_0_0_#000] transition-colors ${
+            className={`pointer-events-auto inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 bg-[#0b1424]/95 border-2 shadow-[inset_0_1px_0_rgba(255,215,0,0.3),2px_2px_0_0_#000] transition-colors ${
               esTurnoJugador && !combateFinalizado && !procesandoAccion
                 ? "border-[#d4af37]"
                 : "border-slate-500"
@@ -1123,28 +1184,28 @@ export function PantallaCombate() {
               reproducirSonido("click", 0.4);
               setModalPausaAbierto(true);
             }}
-            className="size-8 border-2 border-black bg-[#121927] hover:bg-[#1c273c] text-foreground shadow-[2px_2px_0_0_#000] active:translate-y-0.5 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+            className="pointer-events-auto size-8 border-2 border-black bg-[#121927] hover:bg-[#1c273c] text-foreground shadow-[2px_2px_0_0_#000] active:translate-y-0.5 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
           >
             <Pause className="size-4 text-[#14d1e8]" aria-hidden="true" />
           </button>
         </div>
 
-        {/* Capa de Incertidumbre de Captura */}
+        {/* Capa de Incertidumbre de Captura (translúcida para apreciar el vórtice rúnico en la arena) */}
         {secuenciaCaptura && (
-          <div className="absolute inset-0 z-30 bg-black/85 flex flex-col items-center justify-center gap-4 anim-revelacion-evento">
-            <div className="size-20 sm:size-24 border-4 border-black bg-bastion flex items-center justify-center anim-captura-incertidumbre shadow-[4px_4px_0_0_#000]">
+          <div className="absolute inset-0 z-30 bg-black/35 pointer-events-none flex flex-col items-center justify-center gap-3 anim-revelacion-evento">
+            <div className="size-16 sm:size-20 border-4 border-black bg-[#0c1424]/95 flex items-center justify-center anim-captura-incertidumbre shadow-[4px_4px_0_0_#000]">
               <img
                 src={obtenerImagenObjeto(talismanSeleccionado)}
                 alt="Talismán lanzado"
                 onError={(e) => manejarErrorImagen(e, "objeto")}
-                className="size-12 sm:size-16 pixelated object-contain"
+                className="size-10 sm:size-14 pixelated object-contain"
               />
             </div>
-            <div className="text-center space-y-1">
-              <p className="retro text-xs sm:text-sm text-amber-300 tracking-wider">
+            <div className="text-center px-3 py-1.5 bg-[#090d16]/90 border-2 border-purple-400 shadow-[3px_3px_0_0_#000] space-y-0.5">
+              <p className="retro text-[10px] sm:text-xs text-amber-300 tracking-wider">
                 Sintonizando talismán...
               </p>
-              <p className="text-[9px] sm:text-[10px] text-muted-foreground retro">
+              <p className="text-[8px] sm:text-[9px] text-purple-200 retro">
                 Pulsos de resonancia con {rival.nombre}
               </p>
             </div>
@@ -1172,70 +1233,24 @@ export function PantallaCombate() {
           </div>
         )}
 
-        {/* ARENA DE COMBATE: Posicionamiento milimétrico calibrado por escenario y proyectado sobre object-cover */}
+        {/* ARENA DE COMBATE: Ocupa el 100 % del escenario desde top: 0 para cero recorte superior de VFX */}
         <div
           ref={refArenaCombate}
-          className={`flex-1 w-full relative z-10 overflow-hidden transition-transform duration-300 ${sacudidaArena ? "anim-sacudida" : ""} ${zoomArena ? "scale-[1.04]" : "scale-100"}`}
+          className={`flex-1 w-full h-full relative z-10 overflow-hidden transition-transform duration-300 ${sacudidaArena ? "anim-sacudida" : ""} ${zoomArena ? "scale-[1.04]" : "scale-100"}`}
         >
-          {/* Proyectil Pixel-Art en vuelo exacto entre plataformas (por encima de cartas HUD) */}
-          {proyectilActivo && (
-            <div
-              aria-hidden="true"
-              style={
-                {
-                  "--origen-x": `${
-                    proyectilActivo.direccion === "aliado-a-rival"
-                      ? posAliado.xPct
-                      : posRival.xPct
-                  }%`,
-                  "--origen-y": `${
-                    proyectilActivo.direccion === "aliado-a-rival"
-                      ? Math.max(18, posAliado.yPct - 14)
-                      : Math.max(14, posRival.yPct - 12)
-                  }%`,
-                  "--destino-x": `${
-                    proyectilActivo.direccion === "aliado-a-rival"
-                      ? posRival.xPct
-                      : posAliado.xPct
-                  }%`,
-                  "--destino-y": `${
-                    proyectilActivo.direccion === "aliado-a-rival"
-                      ? Math.max(14, posRival.yPct - 12)
-                      : Math.max(18, posAliado.yPct - 14)
-                  }%`,
-                } as React.CSSProperties
-              }
-              className={`absolute z-40 size-6 sm:size-7 border-2 pointer-events-none ${proyectilActivo.claseColor} ${
-                proyectilActivo.direccion === "aliado-a-rival"
-                  ? "anim-proyectil-aliado"
-                  : "anim-proyectil-rival"
-              }`}
-            />
-          )}
-
-          {/* Destello de impacto pixel-art sobre la criatura objetivo */}
-          {impactoVisual && (
-            <div
-              aria-hidden="true"
-              style={{
-                left: `${
-                  impactoVisual.objetivo === "rival"
-                    ? posRival.xPct
-                    : posAliado.xPct
-                }%`,
-                top: `${
-                  impactoVisual.objetivo === "rival"
-                    ? Math.max(14, posRival.yPct - 12)
-                    : Math.max(18, posAliado.yPct - 14)
-                }%`,
-              }}
-              className={`absolute z-40 size-12 sm:size-16 border-2 pointer-events-none anim-impacto-golpe ${impactoVisual.claseColor}`}
-            />
-          )}
-          {/* Placa HUD Flotante del Rival (apilada en móvil para cero desbordes; en línea en escritorio) */}
+          <CapaVfxCombate
+            ref={refVfxArena}
+            zonaId={zonaCombateId}
+            dimensionesArena={dimensionesArena}
+            posAliado={posAliado}
+            posRival={posRival}
+            estadosAliado={aliado.estados}
+            estadosRival={rival.estados}
+          />
+          {/* Placa HUD Flotante del Rival (despeja la cabecera flotante superior sin recortar la arena VFX) */}
           <div
             style={{
-              top: `${calibracionArena.cartaRival.top}%`,
+              top: `calc(${calibracionArena.cartaRival.top}% + 2.5rem)`,
               left: `${calibracionArena.cartaRival.left}%`,
             }}
             className={`absolute z-20 bg-[#0b1322]/94 sm:bg-[#0b1322]/90 backdrop-blur-[2px] border-2 border-black p-1.5 sm:p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),3px_3px_0_0_#000] w-[min(194px,54vw)] sm:w-[270px] space-y-1 sm:space-y-1.5 ${
@@ -1256,13 +1271,19 @@ export function PantallaCombate() {
               </span>
             </div>
 
-            {rival.afinidad && TRADUCCION_ELEMENTOS[rival.afinidad] && (
-              <div className="flex items-center gap-1">
-                <span
-                  className={`text-[6px] sm:text-[8px] retro px-1 py-0.5 border border-black shadow-[1px_1px_0_0_#000] ${TRADUCCION_ELEMENTOS[rival.afinidad].clase}`}
-                >
-                  [{TRADUCCION_ELEMENTOS[rival.afinidad].nombre}]
+            {afinidadesRival.length > 0 && (
+              <div className="flex items-center gap-1 flex-wrap" title="Afinidad elemental de la criatura">
+                <span className="hidden sm:inline text-[6.5px] retro text-slate-400 uppercase">
+                  Afinidad:
                 </span>
+                {afinidadesRival.map((el) => (
+                  <span
+                    key={el}
+                    className={`text-[6px] sm:text-[8px] retro px-1 py-0.5 border border-black shadow-[1px_1px_0_0_#000] ${TRADUCCION_ELEMENTOS[el].clase}`}
+                  >
+                    [{TRADUCCION_ELEMENTOS[el].nombre}]
+                  </span>
+                ))}
               </div>
             )}
 
@@ -1377,12 +1398,6 @@ export function PantallaCombate() {
               <div
                 className={`relative z-10 size-24 sm:size-36 lg:size-40 flex items-center justify-center transition-transform ${animacionAliado || "anim-respiracion-combate"}`}
               >
-                {auraAliado && (
-                  <div
-                    aria-hidden="true"
-                    className="absolute inset-1 border-4 border-cyan-300 bg-cyan-400/20 animate-ping pointer-events-none"
-                  />
-                )}
                 <img
                   src={obtenerImagenCriatura(aliado.slug)}
                   alt={aliado.nombre}
@@ -1417,13 +1432,21 @@ export function PantallaCombate() {
                 </span>
               </div>
 
-              {aliado.afinidad && TRADUCCION_ELEMENTOS[aliado.afinidad] && (
-                <div className="flex items-center justify-between gap-1">
-                  <span
-                    className={`text-[6px] sm:text-[8px] retro px-1 py-0.5 border border-black shadow-[1px_1px_0_0_#000] ${TRADUCCION_ELEMENTOS[aliado.afinidad].clase}`}
-                  >
-                    [{TRADUCCION_ELEMENTOS[aliado.afinidad].nombre}]
-                  </span>
+              {afinidadesAliado.length > 0 && (
+                <div className="flex items-center justify-between gap-1 flex-wrap" title="Afinidad elemental de tu criatura">
+                  <div className="flex items-center gap-1 flex-wrap">
+                    <span className="hidden sm:inline text-[6.5px] retro text-slate-400 uppercase">
+                      Afinidad:
+                    </span>
+                    {afinidadesAliado.map((el) => (
+                      <span
+                        key={el}
+                        className={`text-[6px] sm:text-[8px] retro px-1 py-0.5 border border-black shadow-[1px_1px_0_0_#000] ${TRADUCCION_ELEMENTOS[el].clase}`}
+                      >
+                        [{TRADUCCION_ELEMENTOS[el].nombre}]
+                      </span>
+                    ))}
+                  </div>
                   {insigniaLista && (
                     <span className="sm:hidden text-[5.5px] retro px-1 py-0.5 bg-amber-400 text-black border border-black font-bold anim-pulso-resonancia">
                       INSIGNIA
@@ -1848,9 +1871,24 @@ export function PantallaCombate() {
                 const estaBloqueado = bloqueado;
                 const nombreMov = mov?.nombre ?? (esInsignia ? "Movimiento Insignia" : `Movimiento ${slot}`);
                 const poder = mov?.poder ?? 10;
-                const etiquetaEfectividad = (encuentro?.efectividadAliadaSobreRival?.etiqueta as keyof typeof ETIQUETA_EFECTIVIDAD) || "NEUTRAL";
-                const textoChip = ETIQUETA_EFECTIVIDAD[etiquetaEfectividad];
-                const badgeEfecto = resolverBadgeEfectoMovimiento(mov?.efecto, mov?.estadoAplicado);
+                const elementoMov = mov?.elemento ?? aliado.afinidad;
+                const infoElementoMov =
+                  elementoMov && elementoMov in TRADUCCION_ELEMENTOS
+                    ? TRADUCCION_ELEMENTOS[elementoMov]
+                    : null;
+                const efectividadMov = mov?.efectividadContraRival
+                  ? describirEfectividadMultiplicador(
+                      mov.efectividadContraRival.multiplicador,
+                      mov.efectividadContraRival.etiqueta,
+                    )
+                  : infoCruceGlobal;
+                const badgeEfectoCrudo = resolverBadgeEfectoMovimiento(mov?.efecto, mov?.estadoAplicado);
+                const badgeEfecto =
+                  badgeEfectoCrudo &&
+                  infoElementoMov &&
+                  badgeEfectoCrudo.nombre.toLowerCase() === infoElementoMov.nombre.toLowerCase()
+                    ? null
+                    : badgeEfectoCrudo;
                 const coreografiaCarta = clasificarCoreografiaMovimiento(mov, esInsignia);
                 const etiquetaCoreografia =
                   coreografiaCarta === "INSIGNIA"
@@ -1906,16 +1944,27 @@ export function PantallaCombate() {
                       ) : (
                         <>
                           <div className="flex items-center gap-1 min-w-0 flex-wrap">
-                            {textoChip === "¡EFICAZ!" && (
-                              <span className="text-[6px] sm:text-[7px] retro px-1 py-0.5 border border-emerald-500 text-emerald-300 bg-emerald-500/10 flex items-center gap-0.5 shadow-[1px_1px_0_0_#000]">
-                                <ChevronsUp className="size-2 shrink-0" aria-hidden="true" />
-                                {textoChip}
+                            {infoElementoMov && (
+                              <span
+                                className={`text-[5.5px] sm:text-[6.5px] retro px-1 py-0.5 border border-black shadow-[1px_1px_0_0_#000] ${infoElementoMov.clase}`}
+                              >
+                                {infoElementoMov.nombre}
                               </span>
                             )}
-                            {textoChip === "RESISTIDO" && (
-                              <span className="text-[6px] sm:text-[7px] retro px-1 py-0.5 border border-stone-500 text-stone-300 bg-stone-500/10 flex items-center gap-0.5 shadow-[1px_1px_0_0_#000]">
+                            {efectividadMov.esVentaja && efectividadMov.textoChip && (
+                              <span
+                                className={`text-[6px] sm:text-[7px] retro px-1 py-0.5 border flex items-center gap-0.5 shadow-[1px_1px_0_0_#000] ${efectividadMov.claseChip}`}
+                              >
+                                <ChevronsUp className="size-2 shrink-0" aria-hidden="true" />
+                                {efectividadMov.textoChip}
+                              </span>
+                            )}
+                            {efectividadMov.esDesventaja && efectividadMov.textoChip && (
+                              <span
+                                className={`text-[6px] sm:text-[7px] retro px-1 py-0.5 border flex items-center gap-0.5 shadow-[1px_1px_0_0_#000] ${efectividadMov.claseChip}`}
+                              >
                                 <ChevronsDown className="size-2 shrink-0" aria-hidden="true" />
-                                {textoChip}
+                                {efectividadMov.textoChip}
                               </span>
                             )}
                             {badgeEfecto && (
@@ -2049,10 +2098,24 @@ export function PantallaCombate() {
                             onError={(e) => manejarErrorImagen(e, "criatura")}
                             className="size-7 pixelated object-contain"
                           />
-                          <div>
-                            <p className="font-semibold text-[8px] sm:text-[9px] text-foreground retro">
-                              {comp.nombre}
-                            </p>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <p className="font-semibold text-[8px] sm:text-[9px] text-foreground retro">
+                                {comp.nombre}
+                              </p>
+                              {obtenerAfinidadesCriatura(
+                                comp.elemento,
+                                comp.elementoSecundario,
+                                comp.afinidades,
+                              ).map((el) => (
+                                <span
+                                  key={el}
+                                  className={`text-[5.5px] sm:text-[6.5px] retro px-1 py-0.5 border border-black shadow-[1px_1px_0_0_#000] ${TRADUCCION_ELEMENTOS[el].clase}`}
+                                >
+                                  {TRADUCCION_ELEMENTOS[el].nombre}
+                                </span>
+                              ))}
+                            </div>
                             <span className="text-[7px] sm:text-[8px] retro text-muted-foreground">
                               Nv. {comp.nivel} · {comp.hpActual}/{comp.hpMaximo} HP
                             </span>

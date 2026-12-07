@@ -32,11 +32,22 @@ test('Compendio: TRADUCCION_TIPOS_ESPECIE cubre los tipos biológicos del SRD 5.
   assert.strictEqual(TRADUCCION_TIPOS_ESPECIE['dragon'], 'Dragón');
 });
 
-test('Compendio: TRADUCCION_ELEMENTOS cubre las 6 afinidades elementales de Aethelgard', () => {
+test('Compendio: TRADUCCION_ELEMENTOS cubre las 8 afinidades elementales de Aethelgard', () => {
   const claves = Object.keys(TRADUCCION_ELEMENTOS);
-  assert.deepStrictEqual(claves, ['fisico', 'fuego', 'agua', 'natura', 'sombra', 'luz']);
+  assert.deepStrictEqual(claves, [
+    'fisico',
+    'fuego',
+    'agua',
+    'natura',
+    'hielo',
+    'rayo',
+    'sombra',
+    'luz',
+  ]);
   assert.strictEqual(TRADUCCION_ELEMENTOS['fuego'].nombre, 'Fuego');
   assert.strictEqual(TRADUCCION_ELEMENTOS['agua'].nombre, 'Agua');
+  assert.strictEqual(TRADUCCION_ELEMENTOS['hielo'].nombre, 'Hielo');
+  assert.strictEqual(TRADUCCION_ELEMENTOS['rayo'].nombre, 'Rayo');
   assert.strictEqual(TRADUCCION_ELEMENTOS['sombra'].nombre, 'Sombra');
 });
 

@@ -96,6 +96,7 @@ export interface EspecieHabitanteUbicacion {
   nombre: string;
   tipo: string;
   elemento?: string;
+  elementoSecundario?: string | null;
   esEspecial: boolean;
   esLegendaria?: boolean;
   pesoAparicion?: number;
@@ -193,8 +194,14 @@ export interface RespuestaViajar {
 export type CodigoEstado =
   | "QUEMADURA"
   | "VENENO"
+  | "SANGRADO"
+  | "MALDICION"
   | "ESCARCHA"
   | "PARALISIS"
+  | "ATURDIMIENTO"
+  | "ENREDO"
+  | "MIEDO"
+  | "CEGUERA"
   | "PETRIFICACION"
   | "BASTION";
 
@@ -257,6 +264,8 @@ export interface CriaturaCombateRival {
   defensa?: number;
   velocidad?: number;
   afinidad?: string;
+  afinidadSecundaria?: string | null;
+  afinidades?: string[];
   resonancia?: number;
   estados?: EstadoActivo[];
   esLegendaria?: boolean;
@@ -268,6 +277,11 @@ export interface MovimientoCombate {
   tipoAccion?: string;
   slot?: number;
   efecto?: string | null;
+  elemento?: string;
+  efectividadContraRival?: {
+    multiplicador: number;
+    etiqueta: EtiquetaEfectividad;
+  };
   bloqueado?: boolean;
   estadoAplicado?: CodigoEstado | null;
 }
@@ -289,6 +303,8 @@ export interface CriaturaCombateAliada {
   velocidad?: number;
   movimientos?: MovimientoCombate[];
   afinidad?: string;
+  afinidadSecundaria?: string | null;
+  afinidades?: string[];
   resonancia?: number;
   estados?: EstadoActivo[];
 }
@@ -315,10 +331,12 @@ export interface PeticionAtacar {
 
 export interface AccionCombate {
   movimiento: string;
+  elementoMovimiento?: string;
   danoCausado: number;
   hpRestanteRival?: number;
   hpRestanteAliado?: number;
   efectividad?: EtiquetaEfectividad;
+  multiplicadorAfinidad?: number;
   danoAbsorbido?: number;
   estadoAplicado?: CodigoEstado | null;
   perdioTurno?: boolean;
@@ -437,6 +455,9 @@ export interface CriaturaEquipo {
   slug: string;
   nombre: string;
   apodo?: string | null;
+  elemento?: string;
+  elementoSecundario?: string | null;
+  afinidades?: string[];
   nivel: number;
   hpActual: number;
   hpMaximo: number;
@@ -461,6 +482,9 @@ export interface CriaturaAlmacen {
   slug: string;
   nombre: string;
   apodo?: string | null;
+  elemento?: string;
+  elementoSecundario?: string | null;
+  afinidades?: string[];
   nivel: number;
   hpActual: number;
   hpMaximo: number;
@@ -626,6 +650,8 @@ export interface EspecieCatalogo {
   nombre: string;
   tipo: string;
   elemento?: string;
+  elementoSecundario?: string | null;
+  afinidades?: string[];
   challengeRating: number;
   hpBase: number;
   ataqueBase: number;
@@ -656,6 +682,7 @@ export interface MovimientoEspecie {
   poder: number;
   slot?: number;
   efecto?: string | null;
+  elemento?: string;
 }
 
 export interface EspecieDetalle extends EspecieCatalogo {

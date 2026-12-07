@@ -9,12 +9,21 @@ const prisma = new PrismaClient();
  * Evita repetir consultas externas a Open5e en cada reinicio en frío de Render Free (sin SSH/pre-deploy).
  */
 async function inicializarBaseSiVacia() {
-  const [zonas, objetos, especies, apariciones] = await Promise.all([
-    prisma.zona.count(),
-    prisma.objeto.count(),
-    prisma.especie.count(),
-    prisma.aparicionZona.count(),
-  ]);
+  const [zonas, objetos, especies, apariciones, movimientosSinElemento, remorhaz, constriccionObsoleta] =
+    await Promise.all([
+      prisma.zona.count(),
+      prisma.objeto.count(),
+      prisma.especie.count(),
+      prisma.aparicionZona.count(),
+      prisma.movimiento.count({ where: { elemento: null } }),
+      prisma.especie.findUnique({
+        where: { slug: 'remorhaz-glaciar' },
+        select: { elementoSecundario: true },
+      }),
+      prisma.movimiento.count({
+        where: { nombre: 'Constricción', efecto: 'PARALISIS' },
+      }),
+    ]);
 
   if (zonas === 0 || objetos === 0) {
     console.log('Base de datos sin zonas u objetos; ejecutando seed inicial...');
@@ -23,8 +32,18 @@ async function inicializarBaseSiVacia() {
     });
   }
 
-  if (especies === 0 || apariciones === 0) {
-    console.log('Base de datos sin catálogo de especies; ejecutando importación inicial...');
+  const requiereResincronizarAfinidades =
+    especies > 0 &&
+    (movimientosSinElemento > 0 ||
+      constriccionObsoleta > 0 ||
+      (remorhaz !== null && !remorhaz.elementoSecundario));
+
+  if (especies === 0 || apariciones === 0 || requiereResincronizarAfinidades) {
+    console.log(
+      requiereResincronizarAfinidades
+        ? 'Catálogo con afinidades elementales pendientes de sincronización; ejecutando importación soberana...'
+        : 'Base de datos sin catálogo de especies; ejecutando importación inicial...',
+    );
     execFileSync(
       process.execPath,
       [path.join(__dirname, 'importar-especies.js')],

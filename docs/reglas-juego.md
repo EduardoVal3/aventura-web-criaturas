@@ -62,7 +62,7 @@ Determina el daño infligido a los puntos de golpe del defensor al impactar un m
   - $\text{defensaEfectiva}$ (Defensor): $[1, 375]$ ($\lfloor \text{defensa} \times 1.50 \rfloor$ si sufre `PETRIFICACION`, sino $\text{defensa}$).
   - $\text{poder}$ (Movimiento): $[5, 80]$.
   - $\text{nivel}$ (Atacante): $[1, 50]$.
-  - $F_{\text{afinidad}}$: Multiplicador de ventaja elemental ($1.5$ ventaja, $0.75$ desventaja, $1.0$ neutral).
+  - $F_{\text{afinidad}}$: Multiplicador de ventaja elemental compuesto ($2.25$ doble ventaja, $1.5$ ventaja, $1.0$ neutral o cancelación, $0.75$ desventaja, $0.5625$ doble desventaja), calculado en servidor a partir del **elemento propio del movimiento** contra las afinidades (primaria y secundaria opcional) de la criatura defensora.
 - **Fórmula:**
   $$\text{danoBruto} = \left( \frac{\text{ataque}}{\max(1, \text{defensaEfectiva})} \times \text{poder} \times 0.8 \right) + (\text{nivel} \times 0.5)$$
   $$\text{factorVariacion} = 0.85 + 0.30 \times r, \quad r \sim \mathcal{U}[0, 1) \quad (\pm 15\,\% \text{ de variación estocástica})$$
@@ -82,7 +82,7 @@ Determina la probabilidad de éxito al intentar capturar una criatura salvaje du
   - $\text{hpActual}$: $[1, \text{hpMaximo}]$.
   - $\text{hpMaximo}$: $[30, 500]$.
   - $\text{multiplicadorTalisman}$: $1.0$ (`talisman-basico`) o $1.5$ (`talisman-avanzado`, alias `talisman-resonante`).
-  - $\text{multiplicadorEstado}$: $1.25$ si el rival sufre un estado alterado activo (`QUEMADURA`, `VENENO`, `ESCARCHA`, `PARALISIS`, `PETRIFICACION`), $1.0$ en caso contrario.
+  - $\text{multiplicadorEstado}$: $1.25$ si el rival sufre un estado alterado perjudicial activo (`QUEMADURA`, `VENENO`, `SANGRADO`, `MALDICION`, `ESCARCHA`, `PARALISIS`, `ATURDIMIENTO`, `ENREDO`, `MIEDO`, `CEGUERA`, `PETRIFICACION`), $1.0$ en caso contrario.
 - **Fórmula:**
   $$\text{factorSalud} = 1.0 - 0.5 \times \left( \frac{\text{hpActual}}{\text{hpMaximo}} \right)$$
   $$\text{probBruta} = \text{tasaCaptura} \times \text{factorSalud} \times \text{multiplicadorTalisman} \times \text{multiplicadorEstado}$$
@@ -207,44 +207,64 @@ Para erradicar la ambigüedad del término `"Nivel sugerido"` presente en fases 
 - **Reinicio:** Al completarse la ejecución del movimiento insignia, la resonancia de la criatura aliada se reinicia inmediatamente a $0\,\%$ sin acumular ganancias en dicha ronda.
 - **Restricción rival:** La criatura rival nunca sortea ni ejecuta el slot 4 en sus turnos regulares.
 
-### 2.10 Matriz inmutable de afinidades elementales (Subfase 10k)
-Rige las interacciones elementales entre el tipo del movimiento atacante y la afinidad de la criatura defensora:
+### 2.10 Matriz inmutable de afinidades elementales y doble afinidad (Subfases 10k y 10w)
+Rige las interacciones elementales entre el **elemento propio del movimiento atacante** y cada afinidad de la criatura defensora (matriz inmutable $8\times 8$ con `64` celdas: `11` ventajas $1.5\times$, `13` desventajas $0.75\times$ y `40` neutrales $1.0\times$):
 
-| Atacante \ Defensor | Físico | Fuego | Agua | Natura | Sombra | Luz |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Físico** | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ |
-| **Fuego** | $1.0\times$ | $0.75\times$ | $0.75\times$ | **$1.5\times$** | $1.0\times$ | $1.0\times$ |
-| **Agua** | $1.0\times$ | **$1.5\times$** | $0.75\times$ | $0.75\times$ | $1.0\times$ | $1.0\times$ |
-| **Natura** | $1.0\times$ | $0.75\times$ | **$1.5\times$** | $0.75\times$ | $1.0\times$ | $1.0\times$ |
-| **Sombra** | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | $0.75\times$ | **$1.5\times$** |
-| **Luz** | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | **$1.5\times$** | $0.75\times$ |
+| Atacante \ Defensor | Físico | Fuego | Agua | Natura | Hielo | Rayo | Sombra | Luz |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Físico** | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ |
+| **Fuego** | $1.0\times$ | $0.75\times$ | $0.75\times$ | **$1.5\times$** | **$1.5\times$** | $1.0\times$ | $1.0\times$ | $1.0\times$ |
+| **Agua** | $1.0\times$ | **$1.5\times$** | $0.75\times$ | $0.75\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ |
+| **Natura** | $1.0\times$ | $0.75\times$ | **$1.5\times$** | $0.75\times$ | $1.0\times$ | **$1.5\times$** | $1.0\times$ | $1.0\times$ |
+| **Hielo** | $1.0\times$ | $0.75\times$ | $0.75\times$ | **$1.5\times$** | $0.75\times$ | **$1.5\times$** | $1.0\times$ | $1.0\times$ |
+| **Rayo** | $1.0\times$ | $1.0\times$ | **$1.5\times$** | $0.75\times$ | **$1.5\times$** | $0.75\times$ | $1.0\times$ | $1.0\times$ |
+| **Sombra** | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | $0.75\times$ | **$1.5\times$** |
+| **Luz** | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | **$1.5\times$** | $0.75\times$ |
 
-### 2.11 Catálogo y reglas de estados alterados (Subfase 10k y 10l)
-1. **`QUEMADURA`:** DoT del $8\,\%$ del HP Máximo ($\max(1, \lfloor 0.08 \times \text{hpMaximo} \rfloor)$). Duración base: 3 turnos (+1 si se aplica con M4 Insignia). Aplica sobre el objetivo.
-2. **`VENENO`:** DoT del $6\,\%$ del HP Máximo ($\max(1, \lfloor 0.06 \times \text{hpMaximo} \rfloor)$). Duración base: 4 turnos (+1 si M4). Aplica sobre el objetivo.
-3. **`ESCARCHA`:** $\text{velEfectiva} = \max(1, \lfloor \text{velocidad} \times 0.50 \rfloor)$. Duración base: 2 turnos (+1 si M4). Aplica sobre el objetivo.
-4. **`PARALISIS`:** $25\,\%$ de probabilidad estocástica de perder turno ($r < 0.25$). Duración base: 3 turnos (+1 si M4). Aplica sobre el objetivo.
-5. **`PETRIFICACION`:** Pérdida total del turno ($100\,\%$, sin consumir tirada estocástica) y $\text{defensaEfectiva} = \lfloor \text{defensa} \times 1.50 \rfloor$. Duración base: 2 turnos (+1 si M4). Aplica sobre el objetivo.
-6. **`BASTION`:** Escudo místico de protección equivalente al $15\,\%$ del HP Máximo ($\max(1, \lfloor 0.15 \times \text{hpMaximo} \rfloor)$) que absorbe daño directo antes de impactar los puntos de salud. Expira al consumirse o tras 3 turnos (+1 si M4; beneficio: `esBeneficioso: true`). Aplica sobre el combatiente que lo conjura.
+- **Regla de multiplicador compuesto para doble afinidad (Subfase 10w):** Si la criatura defensora posee afinidad primaria $d_1$ y afinidad secundaria distinta $d_2$, se evalúan $m_1 = M(a, d_1)$ y $m_2 = M(a, d_2)$:
+  - Si una otorga ventaja ($1.5$) y la otra desventaja ($0.75$), **se cancelan exactamente a $1.0$ (`NEUTRAL`)** (p. ej., Fuego contra `remorhaz-glaciar` `[fuego, hielo]`).
+  - En los demás casos, $F_{\text{afinidad}} = m_1 \times m_2 \in \{0.5625,\; 0.75,\; 1.0,\; 1.5,\; 2.25\}$ (p. ej., Rayo contra `elemental-agua` `[agua, hielo]` = **$2.25\times$ DEVASTADOR**; Hielo contra `remorhaz-glaciar` `[fuego, hielo]` = **$0.5625\times$ MUY RESISTIDO**).
+  - La etiqueta textual conserva compatibilidad estricta (`VENTAJA` si $>1.0$, `DESVENTAJA` si $<1.0$, `NEUTRAL` si $=1.0$) y la invariante **INV-04** ($\text{danoFinal} \ge 1$) se mantiene en los `64` pares simples y todos los compuestos.
+
+### 2.11 Catálogo y reglas de estados alterados (Subfases 10k, 10l y expansión a 12 estados en 10z)
+1. **`QUEMADURA`:** DoT ígneo del $8\,\%$ del HP Máximo ($\max(1, \lfloor 0.08 \times \text{hpMaximo} \rfloor)$). Duración base: 3 turnos (+1 si se aplica con M4 Insignia). Aplica sobre el objetivo.
+2. **`VENENO`:** DoT tóxico del $6\,\%$ del HP Máximo ($\max(1, \lfloor 0.06 \times \text{hpMaximo} \rfloor)$). Duración base: 4 turnos (+1 si M4). Aplica sobre el objetivo.
+3. **`SANGRADO`:** DoT físico por desgarro/hemorragia del $7\,\%$ del HP Máximo ($\max(1, \lfloor 0.07 \times \text{hpMaximo} \rfloor)$). Duración base: 3 turnos (+1 si M4). Aplica sobre el objetivo.
+4. **`MALDICION`:** DoT sombrío por condena del $7\,\%$ del HP Máximo ($\max(1, \lfloor 0.07 \times \text{hpMaximo} \rfloor)$). Duración base: 3 turnos (+1 si M4). Aplica sobre el objetivo.
+5. **`ESCARCHA`:** $\text{velEfectiva} = \max(1, \lfloor \text{velocidad} \times 0.50 \rfloor)$. Duración base: 2 turnos (+1 si M4). Aplica sobre el objetivo.
+6. **`PARALISIS`:** Choque eléctrico con $25\,\%$ de probabilidad estocástica de perder turno ($r < 0.25$). Duración base: 3 turnos (+1 si M4). Aplica sobre el objetivo.
+7. **`ATURDIMIENTO`:** Conmoción física contundente con $25\,\%$ de probabilidad de perder turno ($r < 0.25$). Duración base: 2 turnos (+1 si M4). Aplica sobre el objetivo.
+8. **`ENREDO`:** Atadura por telaraña o constricción que reduce la velocidad a la mitad ($\text{velEfectiva} = \max(1, \lfloor \text{velocidad} \times 0.50 \rfloor)$) y aporta $20\,\%$ de probabilidad de perder el turno ($r < 0.20$). Duración base: 2 turnos (+1 si M4). Aplica sobre el objetivo.
+9. **`MIEDO`:** Intimidación/pavor que reduce el daño infligido por el afectado en un $20\,\%$ ($0.80\times$) y añade $20\,\%$ de probabilidad de vacilar y perder el turno ($r < 0.20$). Duración base: 2 turnos (+1 si M4). Aplica sobre el objetivo.
+10. **`CEGUERA`:** Desorientación sensorial con $25\,\%$ de probabilidad de fallar el ataque ($r < 0.25$). Duración base: 2 turnos (+1 si M4). Aplica sobre el objetivo.
+11. **`PETRIFICACION`:** Pérdida total del turno ($100\,\%$, sin consumir tirada estocástica) y $\text{defensaEfectiva} = \lfloor \text{defensa} \times 1.50 \rfloor$. Duración base: 2 turnos (+1 si M4). Aplica sobre el objetivo.
+12. **`BASTION`:** Escudo místico de protección equivalente al $15\,\%$ del HP Máximo ($\max(1, \lfloor 0.15 \times \text{hpMaximo} \rfloor)$) que absorbe daño directo antes de impactar los puntos de salud. Expira al consumirse o tras 3 turnos (+1 si M4; beneficio: `esBeneficioso: true`). Aplica sobre el combatiente que lo conjura.
 
 - **Regla DoT No Letal (D-4):** Los daños por estado al final del turno se acotan a $\max(1, \text{hpActual} - \text{danoDoT})$, impidiendo que un estado alterado debilite a una criatura por sí solo para favorecer la captura táctica.
-- **Inmunidad de 1 Turno (D-6):** Al expirar un estado natural o por escudo agotado, la criatura adquiere inmunidad al mismo código de estado durante el turno inmediatamente posterior.
+- **Inmunidad de 1 Turno (D-6):** Al expirar un estado de control (`PARALISIS`, `PETRIFICACION`, `ATURDIMIENTO`, `ENREDO`, `MIEDO`, `CEGUERA`), la criatura adquiere inmunidad al mismo código de estado durante el turno inmediatamente posterior.
 
-#### 2.11.1 Taxonomía de Cobertura de los 51 Efectos del Bestiario (Decisión D-12)
+#### 2.11.1 Taxonomía de Cobertura de los 51 Efectos del Bestiario (Decisión D-12 / Subfase 10z)
 El bestiario canónico y la base de datos cuentan con 51 efectos únicos asociados a los movimientos de las 30 criaturas. Todos ellos se calculan y resuelven con rigor autoritativo exclusivamente en el servidor:
 
-1. **Efectos mapeados a Estados Persistentes (40 efectos en `EFECTO_A_ESTADO`):**
+1. **Efectos mapeados a Estados Persistentes (39 efectos en `EFECTO_A_ESTADO`):**
    - **Ígneos (`QUEMADURA`, 8 efectos):** `QUEMADURA`, `QUEMADURA_GRAVE`, `IGNICION`, `COMBUSTION`, `TRAMPA_FUEGO`, `BOMBARDEO`, `DEVASTACION_LEGENDARIA`, `CALAMIDAD`.
-   - **Tóxicos/Sangrado (`VENENO`, 5 efectos):** `VENENO`, `VENENO_GRAVE`, `DESGARRO`, `HERIDA`, `CONDENA`.
+   - **Tóxicos (`VENENO`, 2 efectos):** `VENENO`, `VENENO_GRAVE`.
+   - **Hemorragia (`SANGRADO`, 2 efectos):** `DESGARRO`, `HERIDA`.
+   - **Condena sombría (`MALDICION`, 1 efecto):** `CONDENA`.
    - **Gélidos (`ESCARCHA`, 4 efectos):** `ENFRIAMIENTO`, `CONGELACION`, `LENTITUD`, `MAREJADA`.
-   - **Control/Inmovilización (`PARALISIS`, 10 efectos):** `PARALISIS`, `STUN`, `ATURDIMIENTO`, `ENREDO`, `MIEDO`, `TERROR`, `CONFUSION`, `CEGUERA`, `SOBRECARGA_LEGENDARIA`, `DISTANCIA`.
+   - **Eléctricos (`PARALISIS`, 3 efectos):** `PARALISIS`, `ATURDIMIENTO`, `SOBRECARGA_LEGENDARIA`.
+   - **Conmoción física (`ATURDIMIENTO`, 1 efecto):** `STUN`.
+   - **Atadura (`ENREDO`, 1 efecto):** `ENREDO`.
+   - **Pavor (`MIEDO`, 2 efectos):** `MIEDO`, `TERROR`.
+   - **Desorientación (`CEGUERA`, 2 efectos):** `CEGUERA`, `CONFUSION`.
    - **Pétreos (`PETRIFICACION`, 3 efectos):** `PETRIFICACION`, `PETRIFICACION_LEVE`, `SISMICO`.
    - **Protectores (`BASTION`, 10 efectos):** `BASTION`, `BARRERA`, `FORTALEZA`, `BLOQUEO`, `RETRIBUCION`, `ESPINAS`, `DESFASADO`, `INVISIBILIDAD`, `DEF_UP`, `EVASION_UP`.
 
-2. **Efectos Instantáneos con Mecánicas Directas de Servidor (11 efectos):**
+2. **Efectos Instantáneos con Mecánicas Directas de Servidor (12 efectos):**
    - **`CRITICO`:** Multiplica el daño por $1.35\times$ en el servidor.
    - **`EJECUCION`:** Letalidad de movimiento insignia, multiplica el daño por $1.50\times$.
    - **`EMPUJE`:** Impacto contundente, multiplica el daño por $1.15\times$.
+   - **`DISTANCIA`:** Disparo preciso a distancia, multiplica el daño por $1.15\times$ (sin aplicar parálisis).
    - **`DRENAJE`:** Absorbe el $30\,\%$ del daño infligido y lo suma a los PV del atacante (acotado a $\text{hpMaximo}$ por INV-03).
    - **`REGENERACION`:** Restaura el $20\,\%$ del $\text{hpMaximo}$ del usuario (INV-03).
    - **`PURIFICACION` / `LUZ`:** Limpia todas las aflicciones negativas conservando los escudos de Bastión y restaura el $15\,\%$ del $\text{hpMaximo}$.
@@ -256,7 +276,7 @@ El bestiario canónico y la base de datos cuentan con 51 efectos únicos asociad
 ### 2.12 Acumulador y mecánicas de Resonancia (Subfase 10k)
 La barra de Resonancia ($0 - 100\,\%$) se incrementa al final de cada ronda según las siguientes reglas autoritativas:
 1. **Ganancia base:** $+8\,\%$ por ronda concluida.
-2. **Bonificación elemental:** $+10\,\%$ si el atacante asestó un golpe con ventaja elemental ($F_{\text{afinidad}} = 1.5$).
+2. **Bonificación elemental:** $+10\,\%$ si el atacante asestó un golpe con ventaja elemental ($F_{\text{afinidad}} > 1.0$, es decir $1.5\times$ o $2.25\times$).
 3. **Carga por daño recibido:** $\text{round}((\text{danoRecibido} \times 50) / \text{hpMaximo})$, con un tope máximo de $+20\,\%$ por ronda.
 4. **Saturación:** Acotada en $[0, 100]$. Al alcanzar $100\,\%$, desbloquea el movimiento insignia M4.
 5. **Consumo:** Ejecutar M4 reinicia la resonancia a $0\,\%$ sin acumular ganancias en dicha ronda.

@@ -7,6 +7,7 @@ import {
   TABLAS_APARICION,
   calcularPresupuestoEspecie,
   calcularTasaCapturaPorPresupuesto,
+  resolverElementoMovimientoCanonico,
 } from '../externo/bestiario-canonico';
 import {
   CATALOGO_ESPECIES_PROPENSO,
@@ -21,6 +22,7 @@ export interface MovimientoEnriquecidoDto {
   poder: number;
   slot: number;
   efecto?: string | null;
+  elemento?: string;
 }
 
 export interface EspecieEnriquecidaDto {
@@ -29,6 +31,8 @@ export interface EspecieEnriquecidaDto {
   nombre: string;
   tipo: string;
   elemento: string;
+  elementoSecundario?: string | null;
+  afinidades?: string[];
   challengeRating: number;
   hpBase: number;
   ataqueBase: number;
@@ -136,6 +140,10 @@ export class CriaturasService {
         nombre: esp.nombre,
         tipo,
         elemento: esp.elemento,
+        elementoSecundario: esp.elementoSecundario,
+        afinidades: esp.elementoSecundario
+          ? [esp.elemento, esp.elementoSecundario]
+          : [esp.elemento],
         challengeRating,
         hpBase: esp.statsBase.hpBase,
         ataqueBase: esp.statsBase.ataqueBase,
@@ -153,6 +161,7 @@ export class CriaturasService {
           poder: m.poder,
           slot: m.slot,
           efecto: m.efecto,
+          elemento: m.elemento,
         })),
         zona,
         presupuestoTotal,
@@ -235,12 +244,21 @@ export class CriaturasService {
         (esLegendaria || esEspecial ? 5 : 35);
       const rareza = resolverRarezaDesdeAparicion(pesoAparicion, esEspecial, esLegendaria);
 
+      const elementoPrincipal = canonica ? canonica.elemento : esp.elemento;
+      const elementoSecundario = canonica
+        ? canonica.elementoSecundario
+        : ((esp as any).elementoSecundario ?? null);
+
       return {
         slug: esp.slug,
         keyExterna: esp.idExterno,
         nombre: esp.nombre,
         tipo: esp.tipo,
-        elemento: esp.elemento,
+        elemento: elementoPrincipal,
+        elementoSecundario,
+        afinidades: elementoSecundario
+          ? [elementoPrincipal, elementoSecundario]
+          : [elementoPrincipal],
         challengeRating: esp.challengeRating,
         hpBase,
         ataqueBase,
@@ -259,6 +277,13 @@ export class CriaturasService {
           poder: m.poder,
           slot: m.slot,
           efecto: m.efecto,
+          elemento: resolverElementoMovimientoCanonico(
+            esp.slug,
+            m.slot,
+            m.nombre,
+            (m as any).elemento,
+            elementoPrincipal,
+          ),
         })),
         zona,
         presupuestoTotal,
@@ -342,12 +367,21 @@ export class CriaturasService {
       (esLegendaria || esEspecial ? 5 : 35);
     const rareza = resolverRarezaDesdeAparicion(pesoAparicion, esEspecial, esLegendaria);
 
+    const elementoPrincipal = canonica ? canonica.elemento : esp.elemento;
+    const elementoSecundario = canonica
+      ? canonica.elementoSecundario
+      : ((esp as any).elementoSecundario ?? null);
+
     return {
       slug: esp.slug,
       keyExterna: esp.idExterno,
       nombre: esp.nombre,
       tipo: esp.tipo,
-      elemento: esp.elemento,
+      elemento: elementoPrincipal,
+      elementoSecundario,
+      afinidades: elementoSecundario
+        ? [elementoPrincipal, elementoSecundario]
+        : [elementoPrincipal],
       challengeRating: esp.challengeRating,
       hpBase,
       ataqueBase,
@@ -366,6 +400,13 @@ export class CriaturasService {
         poder: m.poder,
         slot: m.slot,
         efecto: m.efecto,
+        elemento: resolverElementoMovimientoCanonico(
+          esp.slug,
+          m.slot,
+          m.nombre,
+          (m as any).elemento,
+          elementoPrincipal,
+        ),
       })),
       zona,
       presupuestoTotal,

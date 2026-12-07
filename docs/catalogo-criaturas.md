@@ -9,7 +9,7 @@ Este documento especifica la planilla completa y definitiva del **Bestiario Can�
 De las criaturas del compendio `srd-2024` de Open5e, se consagraron exactamente **30 especies canónicas** distribuidas en 6 biomas regionales, cumpliendo los siguientes principios:
 1. **Distribución equitativa por zona:** Cada una de las 6 zonas del mundo alberga un ecosistema cerrado de exactamente 5 especies autóctonas, sin duplicidades ni vacíos.
 2. **Variedad biológica equilibrada:** Cobertura estricta de los 6 tipos biológicos del SRD 5.2: Bestia (`beast`), Monstruosidad (`monstrosity`), No-muerto (`undead`), Elemental (`elemental`), Autómata (`construct`) y Planta (`plant`).
-3. **Afinidades elementales de Aethelgard:** Asignación canónica de afinidad elemental retro: Físico (`fisico`), Fuego (`fuego`), Agua (`agua`), Natura (`natura`), Sombra (`sombra`) y Luz (`luz`).
+3. **Afinidades elementales de Aethelgard (ampliadas en Subfase 10w):** Asignación canónica de **8 afinidades elementales retro**: Físico (`fisico`), Fuego (`fuego`), Agua (`agua`), Natura (`natura`), Hielo (`hielo`), Rayo (`rayo`), Sombra (`sombra`) y Luz (`luz`). Las **2 Legendarias**, las **4 Especiales** y **4 especies híbridas de rango medio-alto** (`espectro-ceniza`, `pesadilla`, `elemental-agua`, `tigre-dientes-sable`) poseen **doble afinidad** (`elemento` + `elementoSecundario`), y los **120 movimientos** definen su propio `elemento` autoritativo.
 4. **Soberanía interna de atributos (Decisión D-6):** Las estadísticas base (`hpBase`, `ataqueBase`, `defensaBase`, `velocidadBase`) y el set de movimientos residen de forma inmutable y soberana en el servidor de juego (`apps/api/src/modulos/externo/bestiario-canonico.ts`). El snapshot externo de Open5e provee la semilla de lore y legitimidad SRD, pero no altera el balance competitivo.
 5. **Consagración de Criaturas Legendarias:** Se eleva formalmente a `behir-abismo` (Zona 5, Presupuesto BST 360) y `remorhaz-glaciar` (Zona 6, Presupuesto BST 375) a la categoría de **Criaturas Legendarias** (`esLegendaria: true`), identificadas con la insignia `Crown` de Lucide y halo dorado retro.
 
@@ -39,32 +39,32 @@ Cada atributo individual se acota estrictamente en el intervalo $[30, 100]$. Cad
 | 2 | ZON-01 | Víbora Rocosa | `vibora-rocosa` | `srd-2024_poisonous-snake` | `beast` | `natura` | 0.125 | 30 | 42 | 30 | 51 | **153** | **0.84** | COMUN (35%) |
 | 3 | ZON-01 | Ciervo Lunar | `ciervo-lunar` | `srd-2024_deer` | `beast` | `luz` | 0.25 | 46 | 44 | 45 | 75 | **210** | **0.65** | FRECUENTE (15%) |
 | 4 | ZON-01 | Halcón Ceniza | `halcon-ceniza` | `srd-2024_hawk` | `beast` | `fuego` | 0.25 | 54 | 66 | 51 | 90 | **261** | **0.48** | RARA (10%) |
-| 5 | ZON-01 | Oso Fresno | `oso-fresno` | `srd-2024_black-bear` | `beast` | `fisico` | 0.5 | 90 | 82 | 83 | 60 | **315** | **0.30** | **ESPECIAL (5%)** |
+| 5 | ZON-01 | Oso Fresno | `oso-fresno` | `srd-2024_black-bear` | `beast` | `fisico / natura` | 0.5 | 90 | 82 | 83 | 60 | **315** | **0.30** | **ESPECIAL (5%)** |
 | 6 | ZON-02 | Cangrejo Abismal | `cangrejo-abismal` | `srd-2024_crab` | `monstrosity` | `agua` | 0.25 | 36 | 35 | 56 | 32 | **159** | **0.82** | COMUN (35%) |
-| 7 | ZON-02 | Anguila Penumbra | `anguila-penumbra` | `srd-2024_giant-eel` | `beast` | `sombra` | 0.5 | 36 | 41 | 34 | 51 | **162** | **0.81** | COMUN (35%) |
+| 7 | ZON-02 | Anguila Penumbra | `anguila-penumbra` | `srd-2024_giant-eel` | `beast` | `rayo` | 0.5 | 36 | 41 | 34 | 51 | **162** | **0.81** | COMUN (35%) |
 | 8 | ZON-02 | Quelonio Lacustre | `quelonio-lacustre` | `srd-2024_plesiosaurus` | `beast` | `agua` | 1 | 66 | 46 | 69 | 36 | **217** | **0.63** | FRECUENTE (15%) |
 | 9 | ZON-02 | Tiburón Arrecife | `tiburon-arrecife` | `srd-2024_reef-shark` | `beast` | `agua` | 1 | 64 | 79 | 56 | 69 | **268** | **0.46** | RARA (10%) |
-| 10 | ZON-02 | Mantarraya Espectral | `mantarraya-espectral` | `srd-2024_giant-sea-horse` | `monstrosity` | `sombra` | 2 | 80 | 79 | 76 | 90 | **325** | **0.27** | **ESPECIAL (5%)** |
+| 10 | ZON-02 | Mantarraya Espectral | `mantarraya-espectral` | `srd-2024_giant-sea-horse` | `monstrosity` | `agua / sombra` | 2 | 80 | 79 | 76 | 90 | **325** | **0.27** | **ESPECIAL (5%)** |
 | 11 | ZON-03 | Araña Gigante | `arana-gigante` | `srd-2024_giant-spider` | `beast` | `natura` | 1 | 38 | 46 | 36 | 48 | **168** | **0.79** | COMUN (35%) |
 | 12 | ZON-03 | Jabalí Espinoso | `jabali-espinoso` | `srd-2024_boar` | `beast` | `fisico` | 0.5 | 45 | 44 | 43 | 39 | **171** | **0.78** | COMUN (35%) |
 | 13 | ZON-03 | Basilisco | `basilisco` | `srd-2024_basilisk` | `monstrosity` | `natura` | 3 | 60 | 59 | 66 | 39 | **224** | **0.60** | FRECUENTE (15%) |
 | 14 | ZON-03 | Treant Anciano | `treant-anciano` | `srd-2024_awakened-tree` | `plant` | `natura` | 2 | 84 | 68 | 81 | 42 | **275** | **0.43** | RARA (10%) |
-| 15 | ZON-03 | Mantis Sombría | `mantis-sombria` | `srd-2024_cockatrice` | `monstrosity` | `sombra` | 3 | 76 | 94 | 73 | 92 | **335** | **0.23** | **ESPECIAL (5%)** |
+| 15 | ZON-03 | Mantis Sombría | `mantis-sombria` | `srd-2024_cockatrice` | `monstrosity` | `natura / sombra` | 3 | 76 | 94 | 73 | 92 | **335** | **0.23** | **ESPECIAL (5%)** |
 | 16 | ZON-04 | Gárgola | `gargola` | `srd-2024_gargoyle` | `elemental` | `fisico` | 2 | 43 | 42 | 54 | 38 | **177** | **0.76** | COMUN (35%) |
 | 17 | ZON-04 | Esqueleto Guerrero | `esqueleto-guerrero` | `srd-2024_skeleton` | `undead` | `sombra` | 1 | 41 | 47 | 50 | 42 | **180** | **0.75** | COMUN (35%) |
 | 18 | ZON-04 | Escorpión Obsidiana | `escorpion-obsidiana` | `srd-2024_giant-scorpion` | `monstrosity` | `fuego` | 3 | 58 | 60 | 63 | 50 | **231** | **0.58** | FRECUENTE (15%) |
-| 19 | ZON-04 | Espectro Ceniza | `espectro-ceniza` | `srd-2024_specter` | `undead` | `sombra` | 2 | 64 | 79 | 56 | 83 | **282** | **0.41** | RARA (10%) |
-| 20 | ZON-04 | Golem Granito | `golem-granito` | `srd-2024_animated-armor` | `construct` | `fisico` | 5 | 94 | 86 | 98 | 67 | **345** | **0.20** | **ESPECIAL (5%)** |
+| 19 | ZON-04 | Espectro Ceniza | `espectro-ceniza` | `srd-2024_specter` | `undead` | `sombra / hielo` | 2 | 64 | 79 | 56 | 83 | **282** | **0.41** | RARA (10%) |
+| 20 | ZON-04 | Golem Granito | `golem-granito` | `srd-2024_animated-armor` | `construct` | `fisico / luz` | 5 | 94 | 86 | 98 | 67 | **345** | **0.20** | **ESPECIAL (5%)** |
 | 21 | ZON-05 | Elemental Fuego | `elemental-fuego` | `srd-2024_fire-elemental` | `elemental` | `fuego` | 5 | 44 | 51 | 41 | 50 | **186** | **0.73** | COMUN (35%) |
 | 22 | ZON-05 | Salamandra Magma | `salamandra-magma` | `srd-2024_fire-snake` | `elemental` | `fuego` | 4 | 45 | 51 | 46 | 47 | **189** | **0.72** | COMUN (35%) |
-| 23 | ZON-05 | Pesadilla | `pesadilla` | `srd-2024_nightmare` | `monstrosity` | `sombra` | 3 | 57 | 62 | 47 | 72 | **238** | **0.56** | FRECUENTE (15%) |
+| 23 | ZON-05 | Pesadilla | `pesadilla` | `srd-2024_nightmare` | `monstrosity` | `sombra / fuego` | 3 | 57 | 62 | 47 | 72 | **238** | **0.56** | FRECUENTE (15%) |
 | 24 | ZON-05 | Quimera Tricéfala | `quimera-tricefala` | `srd-2024_chimera` | `monstrosity` | `fuego` | 6 | 73 | 82 | 66 | 68 | **289** | **0.39** | RARA (10%) |
-| 25 | ZON-05 | Behir del Abismo | `behir-abismo` | `srd-2024_behir` | `monstrosity` | `sombra` | 11 | 94 | 96 | 89 | 81 | **360** | **0.15** | **LEGENDARIA (5%)** |
-| 26 | ZON-06 | Yeti | `yeti` | `srd-2024_yeti` | `monstrosity` | `agua` | 3 | 50 | 53 | 47 | 42 | **192** | **0.71** | COMUN (35%) |
-| 27 | ZON-06 | Lobo Invernal | `lobo-invernal` | `srd-2024_winter-wolf` | `monstrosity` | `agua` | 3 | 47 | 51 | 45 | 52 | **195** | **0.70** | COMUN (35%) |
-| 28 | ZON-06 | Elemental Agua | `elemental-agua` | `srd-2024_water-elemental` | `elemental` | `agua` | 5 | 68 | 58 | 67 | 52 | **245** | **0.53** | FRECUENTE (15%) |
-| 29 | ZON-06 | Tigre Dientes Sable | `tigre-dientes-sable` | `srd-2024_tiger` | `beast` | `fisico` | 2 | 72 | 84 | 62 | 78 | **296** | **0.36** | RARA (10%) |
-| 30 | ZON-06 | Remorhaz Glaciar | `remorhaz-glaciar` | `srd-2024_remorhaz` | `monstrosity` | `fuego` | 11 | 97 | 99 | 93 | 86 | **375** | **0.10** | **LEGENDARIA (5%)** |
+| 25 | ZON-05 | Behir del Abismo | `behir-abismo` | `srd-2024_behir` | `monstrosity` | `rayo / sombra` | 11 | 94 | 96 | 89 | 81 | **360** | **0.15** | **LEGENDARIA (5%)** |
+| 26 | ZON-06 | Yeti | `yeti` | `srd-2024_yeti` | `monstrosity` | `hielo` | 3 | 50 | 53 | 47 | 42 | **192** | **0.71** | COMUN (35%) |
+| 27 | ZON-06 | Lobo Invernal | `lobo-invernal` | `srd-2024_winter-wolf` | `monstrosity` | `hielo` | 3 | 47 | 51 | 45 | 52 | **195** | **0.70** | COMUN (35%) |
+| 28 | ZON-06 | Elemental Agua | `elemental-agua` | `srd-2024_water-elemental` | `elemental` | `agua / hielo` | 5 | 68 | 58 | 67 | 52 | **245** | **0.53** | FRECUENTE (15%) |
+| 29 | ZON-06 | Tigre Dientes Sable | `tigre-dientes-sable` | `srd-2024_tiger` | `beast` | `fisico / hielo` | 2 | 72 | 84 | 62 | 78 | **296** | **0.36** | RARA (10%) |
+| 30 | ZON-06 | Remorhaz Glaciar | `remorhaz-glaciar` | `srd-2024_remorhaz` | `monstrosity` | `fuego / hielo` | 11 | 97 | 99 | 93 | 86 | **375** | **0.10** | **LEGENDARIA (5%)** |
 
 ---
 

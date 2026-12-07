@@ -15,6 +15,10 @@ import {
 import { ESTADOS_ENCUENTRO, esEstadoTerminal } from './dominio/estado-encuentro';
 import { ProgresoService } from '../progreso/progreso.service';
 import {
+  obtenerEspecieCanonicaPorSlug,
+  resolverElementoMovimientoCanonico,
+} from '../externo/bestiario-canonico';
+import {
   calcularDano,
   aplicarDano,
   calcularDanoElemental,
@@ -262,45 +266,14 @@ export class CombateService {
       });
     }
 
-    const movimientosAliados = criaturaAliada.especie?.movimientos ?? [];
-    const aliadaCombatiente: Combatiente = {
-      id: criaturaAliada.id,
-      nombre: (criaturaAliada as any).apodo ?? criaturaAliada.especie?.nombre ?? 'Aliada',
-      nivel: criaturaAliada.nivel,
-      ataque: criaturaAliada.ataque,
-      defensa: criaturaAliada.defensa,
-      velocidad: criaturaAliada.velocidad,
-      hpActual: criaturaAliada.hpActual,
-      hpMaximo: criaturaAliada.hpMaximo,
-      elemento: criaturaAliada.especie?.elemento ?? 'fisico',
-      movimientos: movimientosAliados.map((m: any) => ({
-        nombre: m.nombre,
-        poder: m.poder ?? 10,
-        tipoAccion: m.tipoAccion ?? 'Ataque melé',
-        slot: m.slot,
-        efecto: m.efecto,
-      })),
-    };
-
-    const movimientosRivales = encuentro.criaturaRival.especie?.movimientos ?? [];
-    const rivalCombatiente: Combatiente = {
-      id: encuentro.criaturaRival.id,
-      nombre: (encuentro.criaturaRival as any).apodo ?? encuentro.criaturaRival.especie?.nombre ?? 'Rival',
-      nivel: encuentro.criaturaRival.nivel,
-      ataque: encuentro.criaturaRival.ataque,
-      defensa: encuentro.criaturaRival.defensa,
-      velocidad: encuentro.criaturaRival.velocidad,
-      hpActual: encuentro.criaturaRival.hpActual,
-      hpMaximo: encuentro.criaturaRival.hpMaximo,
-      elemento: encuentro.criaturaRival.especie?.elemento ?? 'fisico',
-      movimientos: movimientosRivales.map((m: any) => ({
-        nombre: m.nombre,
-        poder: m.poder ?? 10,
-        tipoAccion: m.tipoAccion ?? 'Ataque melé',
-        slot: m.slot,
-        efecto: m.efecto,
-      })),
-    };
+    const aliadaCombatiente = this.armarCombatienteConAfinidades(
+      criaturaAliada,
+      'Aliada',
+    );
+    const rivalCombatiente = this.armarCombatienteConAfinidades(
+      encuentro.criaturaRival,
+      'Rival',
+    );
 
     const resultadoRonda = resolverRonda(
       aliadaCombatiente,
@@ -610,45 +583,14 @@ export class CombateService {
     }
 
     // Huida fallida: resolver ronda común con acción del jugador consumida (D-12)
-    const movimientosAliados = criaturaAliada.especie?.movimientos ?? [];
-    const aliadaCombatiente: Combatiente = {
-      id: criaturaAliada.id,
-      nombre: (criaturaAliada as any).apodo ?? criaturaAliada.especie?.nombre ?? 'Aliada',
-      nivel: criaturaAliada.nivel,
-      ataque: criaturaAliada.ataque,
-      defensa: criaturaAliada.defensa,
-      velocidad: criaturaAliada.velocidad,
-      hpActual: criaturaAliada.hpActual,
-      hpMaximo: criaturaAliada.hpMaximo,
-      elemento: criaturaAliada.especie?.elemento ?? 'fisico',
-      movimientos: movimientosAliados.map((m: any) => ({
-        nombre: m.nombre,
-        poder: m.poder ?? 10,
-        tipoAccion: m.tipoAccion ?? 'Ataque melé',
-        slot: m.slot,
-        efecto: m.efecto,
-      })),
-    };
-
-    const movimientosRivales = encuentro.criaturaRival.especie?.movimientos ?? [];
-    const rivalCombatiente: Combatiente = {
-      id: encuentro.criaturaRival.id,
-      nombre: (encuentro.criaturaRival as any).apodo ?? encuentro.criaturaRival.especie?.nombre ?? 'Rival',
-      nivel: encuentro.criaturaRival.nivel,
-      ataque: encuentro.criaturaRival.ataque,
-      defensa: encuentro.criaturaRival.defensa,
-      velocidad: encuentro.criaturaRival.velocidad,
-      hpActual: encuentro.criaturaRival.hpActual,
-      hpMaximo: encuentro.criaturaRival.hpMaximo,
-      elemento: encuentro.criaturaRival.especie?.elemento ?? 'fisico',
-      movimientos: movimientosRivales.map((m: any) => ({
-        nombre: m.nombre,
-        poder: m.poder ?? 10,
-        tipoAccion: m.tipoAccion ?? 'Ataque melé',
-        slot: m.slot,
-        efecto: m.efecto,
-      })),
-    };
+    const aliadaCombatiente = this.armarCombatienteConAfinidades(
+      criaturaAliada,
+      'Aliada',
+    );
+    const rivalCombatiente = this.armarCombatienteConAfinidades(
+      encuentro.criaturaRival,
+      'Rival',
+    );
 
     const resultadoRonda = resolverRonda(
       aliadaCombatiente,
@@ -758,5 +700,32 @@ export class CombateService {
         mensajes: resultadoRonda.mensajes,
       };
     });
+  }
+
+  private armarCombatienteConAfinidades(
+    criatura: any,
+    nombreDefecto: string,
+  ): Combatiente {
+    const base = construirCombatiente(criatura, nombreDefecto);
+    const canonica = obtenerEspecieCanonicaPorSlug(criatura?.especie?.slug);
+    if (!canonica) return base;
+    return {
+      ...base,
+      elemento: criatura?.especie?.elemento ?? canonica.elemento,
+      elementoSecundario:
+        criatura?.especie?.elementoSecundario !== undefined
+          ? criatura.especie.elementoSecundario
+          : canonica.elementoSecundario,
+      movimientos: base.movimientos.map((m) => ({
+        ...m,
+        elemento: resolverElementoMovimientoCanonico(
+          canonica.slug,
+          m.slot,
+          m.nombre,
+          m.elemento,
+          base.elemento,
+        ),
+      })),
+    };
   }
 }

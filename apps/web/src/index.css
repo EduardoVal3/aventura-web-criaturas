@@ -508,6 +508,22 @@
   animation: impacto-golpe 320ms ease-out forwards;
 }
 
+@keyframes flash-impacto {
+  0% {
+    filter: brightness(2.8) contrast(1.45) saturate(0.4);
+  }
+  28% {
+    filter: brightness(2.1) contrast(1.25);
+  }
+  100% {
+    filter: brightness(1) contrast(1);
+  }
+}
+
+.anim-flash-impacto {
+  animation: flash-impacto 260ms steps(4, end);
+}
+
 /* 11. Travesía cinematográfica entre biomas (TransicionViaje2D) */
 @keyframes banda-cine-superior {
   0% { transform: translateY(-100%); opacity: 0.4; }

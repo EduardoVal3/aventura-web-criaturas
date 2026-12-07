@@ -11,6 +11,8 @@ import {
   Flame,
   Droplets,
   Leaf,
+  Snowflake,
+  Zap,
   Moon,
   Sun,
   Shield,
@@ -56,6 +58,10 @@ function renderIconoElemento(elemento?: string) {
       return <Droplets className="size-2.5 text-blue-400 shrink-0" />;
     case "natura":
       return <Leaf className="size-2.5 text-emerald-400 shrink-0" />;
+    case "hielo":
+      return <Snowflake className="size-2.5 text-cyan-300 shrink-0" />;
+    case "rayo":
+      return <Zap className="size-2.5 text-amber-300 shrink-0" />;
     case "sombra":
       return <Moon className="size-2.5 text-purple-400 shrink-0" />;
     case "luz":
@@ -73,6 +79,10 @@ function traducirElemento(elemento?: string): string {
       return "Agua";
     case "natura":
       return "Natura";
+    case "hielo":
+      return "Hielo";
+    case "rayo":
+      return "Rayo";
     case "sombra":
       return "Sombra";
     case "luz":
@@ -202,27 +212,33 @@ export function TarjetaSenderoConexion({
               HÁBITAT Y FAUNA AVISTADA ({conexion.especiesHabitantes.length} especies)
             </span>
             <div className="flex flex-wrap gap-1.5">
-              {conexion.especiesHabitantes.map((esp) => (
-                <div
-                  key={esp.slug ?? esp.nombre}
-                  className="bg-[#1a2332] border border-black px-1.5 py-0.5 flex items-center gap-1 text-[7px] sm:text-[8px] retro"
-                  title={`${esp.nombre} · Elemento ${traducirElemento(esp.elemento)} · Tipo ${esp.tipo}`}
-                >
-                  {renderIconoElemento(esp.elemento)}
-                  <span className="text-slate-200">{esp.nombre}</span>
-                  <span className="text-slate-400">({traducirElemento(esp.elemento)})</span>
-                  {esp.esLegendaria && (
-                    <span title="Legendaria">
-                      <Crown className="size-2.5 text-amber-400 shrink-0" />
-                    </span>
-                  )}
-                  {esp.esEspecial && !esp.esLegendaria && (
-                    <span title="Especial">
-                      <Sparkles className="size-2.5 text-amber-300 shrink-0" />
-                    </span>
-                  )}
-                </div>
-              ))}
+              {conexion.especiesHabitantes.map((esp) => {
+                const etiquetaElementos = esp.elementoSecundario
+                  ? `${traducirElemento(esp.elemento)}/${traducirElemento(esp.elementoSecundario)}`
+                  : traducirElemento(esp.elemento);
+                return (
+                  <div
+                    key={esp.slug ?? esp.nombre}
+                    className="bg-[#1a2332] border border-black px-1.5 py-0.5 flex items-center gap-1 text-[7px] sm:text-[8px] retro"
+                    title={`${esp.nombre} · Afinidad ${etiquetaElementos} · Tipo ${esp.tipo}`}
+                  >
+                    {renderIconoElemento(esp.elemento)}
+                    {esp.elementoSecundario && renderIconoElemento(esp.elementoSecundario)}
+                    <span className="text-slate-200">{esp.nombre}</span>
+                    <span className="text-slate-400">({etiquetaElementos})</span>
+                    {esp.esLegendaria && (
+                      <span title="Legendaria">
+                        <Crown className="size-2.5 text-amber-400 shrink-0" />
+                      </span>
+                    )}
+                    {esp.esEspecial && !esp.esLegendaria && (
+                      <span title="Especial">
+                        <Sparkles className="size-2.5 text-amber-300 shrink-0" />
+                      </span>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}

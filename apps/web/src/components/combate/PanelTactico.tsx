@@ -1,6 +1,9 @@
 import {
   Flame,
   Skull,
+  Droplets,
+  Ghost,
+  EyeOff,
   Snowflake,
   Zap,
   ShieldAlert,
@@ -11,9 +14,11 @@ import { Button } from "../ui/8bit/button";
 import { Badge } from "../ui/8bit/badge";
 import type { EstadoActivo } from "../../api/ApiJuego";
 import {
+  ESTILOS_ESTADO,
   bloquesResonancia,
   describirEstado,
   type DescripcionEstado,
+  type IconoEstadoLucide,
 } from "../../lib/combate-tactico";
 
 interface BarraResonanciaProps {
@@ -103,22 +108,17 @@ export function BarraResonancia({
   );
 }
 
-const ICONOS_MAPA = {
+const ICONOS_MAPA: Record<IconoEstadoLucide, typeof Shield> = {
   Flame,
   Skull,
+  Droplets,
+  Ghost,
+  EyeOff,
   Snowflake,
   Zap,
+  Sparkles,
   ShieldAlert,
   Shield,
-};
-
-const ESTILOS_ESTADO: Record<string, string> = {
-  QUEMADURA: "bg-red-500/15 text-red-400 border-red-500/40",
-  VENENO: "bg-emerald-500/15 text-emerald-400 border-emerald-500/40",
-  ESCARCHA: "bg-cyan-500/15 text-cyan-400 border-cyan-500/40",
-  PARALISIS: "bg-amber-500/15 text-amber-300 border-amber-500/40",
-  PETRIFICACION: "bg-stone-500/20 text-stone-300 border-stone-500/40",
-  BASTION: "bg-blue-500/15 text-blue-300 border-blue-500/40",
 };
 
 interface InsigniasEstadoProps {

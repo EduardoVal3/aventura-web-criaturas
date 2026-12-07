@@ -55,6 +55,7 @@ async function importarEspecies() {
         slug: canonica.slug,
         tipo,
         elemento: canonica.elemento,
+        elementoSecundario: canonica.elementoSecundario,
         challengeRating,
         hpBase: canonica.statsBase.hpBase,
         ataqueBase: canonica.statsBase.ataqueBase,
@@ -71,6 +72,7 @@ async function importarEspecies() {
         slug: canonica.slug,
         tipo,
         elemento: canonica.elemento,
+        elementoSecundario: canonica.elementoSecundario,
         challengeRating,
         hpBase: canonica.statsBase.hpBase,
         ataqueBase: canonica.statsBase.ataqueBase,
@@ -122,6 +124,7 @@ async function importarEspecies() {
           poder: mov.poder,
           slot: mov.slot,
           efecto: mov.efecto,
+          elemento: mov.elemento,
         },
       });
     }

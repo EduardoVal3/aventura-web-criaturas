@@ -226,4 +226,82 @@ describe('Reanudación Enriquecida de Encuentros (Subfase 10k)', () => {
       true,
     );
   });
+
+  it('expone afinidades dobles y efectividad elemental individual por cada movimiento (Subfase 10w)', async () => {
+    const prismaMock: any = {
+      personaje: {
+        findUnique: async () => ({
+          id: 'pj-1',
+          criaturas: [
+            {
+              id: 'cri-behir-1',
+              nivel: 10,
+              ataque: 96,
+              defensa: 89,
+              velocidad: 81,
+              hpActual: 120,
+              hpMaximo: 120,
+              experiencia: 500,
+              enEquipo: true,
+              ordenEquipo: 1,
+              especie: {
+                slug: 'behir-abismo',
+                nombre: 'Behir del Abismo',
+                elemento: 'rayo',
+                elementoSecundario: 'sombra',
+                esLegendaria: true,
+                movimientos: [
+                  { nombre: 'Descarga Eléctrica', poder: 20, tipoAccion: 'Ataque a distancia', slot: 1, efecto: 'PARALISIS', elemento: 'rayo' },
+                  { nombre: 'Mordedura Titánica', poder: 24, tipoAccion: 'Ataque melé', slot: 2, efecto: 'CRITICO', elemento: 'sombra' },
+                  { nombre: 'Constricción Relámpago', poder: 22, tipoAccion: 'Ataque melé', slot: 3, efecto: 'ATURDIMIENTO', elemento: 'rayo' },
+                  { nombre: 'Relámpago del Abismo', poder: 38, tipoAccion: 'Ataque a distancia', slot: 4, efecto: 'SOBRECARGA_LEGENDARIA', elemento: 'rayo' },
+                ],
+              },
+            },
+          ],
+        }),
+      },
+      encuentro: {
+        findFirst: async () => ({
+          id: 'enc-doble',
+          estado: 'EN_CURSO',
+          criaturaRival: {
+            id: 'cri-agua-1',
+            nivel: 10,
+            ataque: 58,
+            defensa: 67,
+            velocidad: 52,
+            hpActual: 100,
+            hpMaximo: 100,
+            especie: {
+              slug: 'elemental-agua',
+              nombre: 'Elemental Agua',
+              elemento: 'agua',
+              elementoSecundario: 'hielo',
+              esLegendaria: false,
+            },
+          },
+          combates: [],
+        }),
+      },
+    };
+
+    const servicio = new EncuentrosService(prismaMock);
+    const res = await servicio.obtenerEncuentroActivo('usr-1');
+
+    assert.deepStrictEqual(res.criaturaAliada?.afinidades, ['rayo', 'sombra']);
+    assert.deepStrictEqual(res.criaturaRival?.afinidades, ['agua', 'hielo']);
+    assert.strictEqual(res.efectividadAliadaSobreRival.multiplicador, 2.25);
+
+    const movs = res.criaturaAliada?.movimientos ?? [];
+    // Descarga Eléctrica (rayo) vs agua+hielo = 2.25 VENTAJA
+    assert.strictEqual(movs[0].elemento, 'rayo');
+    assert.strictEqual(movs[0].efectividadContraRival?.multiplicador, 2.25);
+    assert.strictEqual(movs[0].efectividadContraRival?.etiqueta, 'VENTAJA');
+
+    // Mordedura Titánica (sombra) vs agua+hielo = 1.0 NEUTRAL
+    assert.strictEqual(movs[1].elemento, 'sombra');
+    assert.strictEqual(movs[1].efectividadContraRival?.multiplicador, 1.0);
+    assert.strictEqual(movs[1].efectividadContraRival?.etiqueta, 'NEUTRAL');
+  });
 });

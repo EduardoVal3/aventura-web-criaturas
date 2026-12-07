@@ -31,9 +31,9 @@ import { GeneradorAleatorioFijo } from '../src/comun/azar/generador-aleatorio.in
 
 describe('Motor de Combate Táctico y Afinidades Elementales (Subfase 10k)', () => {
   describe('Afinidades Elementales y Daño Elemental (§3.1 y §3.2)', () => {
-    it('la matriz tiene 6x6 entradas, solo valores {0.75, 1.0, 1.5} y recuentos exactos 5 / 8 / 23', () => {
+    it('la matriz tiene 8x8 entradas, solo valores {0.75, 1.0, 1.5} y recuentos exactos 11 / 13 / 40', () => {
       const filas = Object.keys(TABLA_AFINIDADES);
-      assert.strictEqual(filas.length, 6, 'Debe contener exactamente 6 elementos');
+      assert.strictEqual(filas.length, 8, 'Debe contener exactamente 8 elementos');
 
       let ventajas = 0;
       let desventajas = 0;
@@ -43,7 +43,7 @@ describe('Motor de Combate Táctico y Afinidades Elementales (Subfase 10k)', () 
         const fila = TABLA_AFINIDADES[atacante];
         assert.ok(fila, `La fila del elemento ${atacante} debe existir`);
         const columnas = Object.keys(fila);
-        assert.strictEqual(columnas.length, 6, `La fila ${atacante} debe tener 6 columnas`);
+        assert.strictEqual(columnas.length, 8, `La fila ${atacante} debe tener 8 columnas`);
 
         for (const defensor of ELEMENTOS) {
           const mult = fila[defensor];
@@ -58,9 +58,9 @@ describe('Motor de Combate Táctico y Afinidades Elementales (Subfase 10k)', () 
         }
       }
 
-      assert.strictEqual(ventajas, 5, 'Debe haber exactamente 5 ventajas elementales');
-      assert.strictEqual(desventajas, 8, 'Debe haber exactamente 8 desventajas elementales');
-      assert.strictEqual(neutrales, 23, 'Debe haber exactamente 23 neutralidades elementales');
+      assert.strictEqual(ventajas, 11, 'Debe haber exactamente 11 ventajas elementales');
+      assert.strictEqual(desventajas, 13, 'Debe haber exactamente 13 desventajas elementales');
+      assert.strictEqual(neutrales, 40, 'Debe haber exactamente 40 neutralidades elementales');
     });
 
     it('Object.isFrozen se cumple en la tabla y en cada fila (inmutabilidad estricta)', () => {
@@ -101,12 +101,59 @@ describe('Motor de Combate Táctico y Afinidades Elementales (Subfase 10k)', () 
       assert.strictEqual(multiplicadorAfinidad('sombra', 'sombra'), 0.75);
       assert.strictEqual(multiplicadorAfinidad('luz', 'luz'), 0.75);
 
+      // Nuevas afinidades hielo y rayo (Subfase 10w)
+      assert.strictEqual(multiplicadorAfinidad('fuego', 'hielo'), 1.5);
+      assert.strictEqual(multiplicadorAfinidad('hielo', 'natura'), 1.5);
+      assert.strictEqual(multiplicadorAfinidad('hielo', 'rayo'), 1.5);
+      assert.strictEqual(multiplicadorAfinidad('rayo', 'agua'), 1.5);
+      assert.strictEqual(multiplicadorAfinidad('rayo', 'hielo'), 1.5);
+      assert.strictEqual(multiplicadorAfinidad('natura', 'rayo'), 1.5);
+      assert.strictEqual(multiplicadorAfinidad('hielo', 'fuego'), 0.75);
+      assert.strictEqual(multiplicadorAfinidad('hielo', 'agua'), 0.75);
+      assert.strictEqual(multiplicadorAfinidad('hielo', 'hielo'), 0.75);
+      assert.strictEqual(multiplicadorAfinidad('rayo', 'natura'), 0.75);
+      assert.strictEqual(multiplicadorAfinidad('rayo', 'rayo'), 0.75);
+
       // Fisico neutral contra todos
       for (const el of ELEMENTOS) {
         assert.strictEqual(multiplicadorAfinidad('fisico', el), 1.0);
         assert.strictEqual(multiplicadorAfinidad(el, 'fisico'), 1.0);
       }
       assert.strictEqual(etiquetaEfectividad(1.0), 'NEUTRAL');
+    });
+
+    it('multiplicador compuesto contra doble afinidad calcula 2.25, 1.5, 1.0 (cancelación), 0.75 y 0.5625', () => {
+      // Doble ventaja: Rayo vs Elemental Agua (agua + hielo) = 1.5 * 1.5 = 2.25
+      assert.strictEqual(multiplicadorAfinidad('rayo', 'agua', 'hielo'), 2.25);
+      assert.strictEqual(etiquetaEfectividad(2.25), 'VENTAJA');
+
+      // Ventaja simple: Agua vs Remorhaz Glaciar (fuego + hielo) = 1.5 * 1.0 = 1.5
+      assert.strictEqual(multiplicadorAfinidad('agua', 'fuego', 'hielo'), 1.5);
+
+      // Cancelación exacta: Fuego vs Remorhaz Glaciar (fuego + hielo) = 0.75 y 1.5 -> 1.0 NEUTRAL
+      assert.strictEqual(multiplicadorAfinidad('fuego', 'fuego', 'hielo'), 1.0);
+      assert.strictEqual(etiquetaEfectividad(1.0), 'NEUTRAL');
+
+      // Resistencia simple: Sombra vs Behir del Abismo (rayo + sombra) = 1.0 * 0.75 = 0.75
+      assert.strictEqual(multiplicadorAfinidad('sombra', 'rayo', 'sombra'), 0.75);
+
+      // Doble resistencia: Hielo vs Remorhaz Glaciar (fuego + hielo) = 0.75 * 0.75 = 0.5625
+      assert.strictEqual(multiplicadorAfinidad('hielo', 'fuego', 'hielo'), 0.5625);
+      assert.strictEqual(etiquetaEfectividad(0.5625), 'DESVENTAJA');
+
+      // Afinidad secundaria duplicada no multiplica dos veces
+      assert.strictEqual(multiplicadorAfinidad('agua', 'fuego', 'fuego'), 1.5);
+
+      // calcularDanoElemental respeta afinidad secundaria (floor(10.14 * 2.25) = 22)
+      assert.strictEqual(
+        calcularDanoElemental(45, 50, 12, 3, 1.0, 'rayo', 'agua', 'hielo'),
+        22,
+      );
+      // Doble resistencia (floor(10.14 * 0.5625) = 5)
+      assert.strictEqual(
+        calcularDanoElemental(45, 50, 12, 3, 1.0, 'hielo', 'fuego', 'hielo'),
+        5,
+      );
     });
 
     it('calcularDanoElemental aplica ventaja (15), desventaja (7) y neutral (10) correctamente', () => {
@@ -124,7 +171,7 @@ describe('Motor de Combate Táctico y Afinidades Elementales (Subfase 10k)', () 
       assert.strictEqual(danoNeutral, 10);
     });
 
-    it('INV-04: barrido de los 36 pares con factor 0.85 y defensa extrema siempre devuelve >= 1 y entero', () => {
+    it('INV-04: barrido de los 64 pares con factor 0.85 y defensa extrema siempre devuelve >= 1 y entero', () => {
       for (const atacante of ELEMENTOS) {
         for (const defensor of ELEMENTOS) {
           const dano = calcularDanoElemental(1, 999999, 1, 1, 0.85, atacante, defensor);
@@ -649,17 +696,39 @@ describe('Motor de Combate Táctico y Afinidades Elementales (Subfase 10k)', () 
       assert.ok(res.hpRestanteAliada > 20, 'La purificación debe restaurar salud vital');
     });
 
-    it('Cobertura de EFECTO_A_ESTADO: IGNICION aplica QUEMADURA, ENREDO aplica PARALISIS y ESPINAS aplica BASTION', () => {
+    it('Cobertura de EFECTO_A_ESTADO: IGNICION aplica QUEMADURA, DESGARRO aplica SANGRADO, CONDENA aplica MALDICION y MIEDO aplica MIEDO (Subfase 10z)', () => {
       const aliadaFuego = crearAliada({
-        movimientos: [{ nombre: 'Llama Viva', poder: 15, tipoAccion: 'Ataque melé', efecto: 'IGNICION' }],
+        movimientos: [
+          { nombre: 'Llama Viva', poder: 15, tipoAccion: 'Ataque melé', efecto: 'IGNICION', elemento: 'fuego' },
+          { nombre: 'Zarpazo de León', poder: 20, tipoAccion: 'Ataque melé', efecto: 'DESGARRO', elemento: 'fisico' },
+          { nombre: 'Lamento de Cenizas', poder: 22, tipoAccion: 'Ataque a distancia', efecto: 'CONDENA', elemento: 'sombra' },
+          { nombre: 'Bramido Polar', poder: 16, tipoAccion: 'Estado', efecto: 'MIEDO', elemento: 'hielo' },
+        ],
       });
-      const rival = crearRival();
-      // Tiradas: variación jugador (0.5), tirada estado aliada (0.1 < 0.5 -> aplica), índice rival (0.0), variación rival (0.5)
-      const gen = new GeneradorAleatorioFijo([0.5, 0.1, 0.0, 0.5]);
-      const res = resolverRonda(aliadaFuego, rival, estadoVacio('aliada-1'), { indiceMovimiento: 0 }, gen);
+      const rival = crearRival({ hpActual: 200, hpMaximo: 200 });
 
-      assert.strictEqual(res.accionJugador?.estadoAplicado, 'QUEMADURA');
-      assert.ok(res.estadoBatalla.rival.estados.some((e) => e.codigo === 'QUEMADURA'));
+      const resQuema = resolverRonda(aliadaFuego, rival, estadoVacio('aliada-1'), { indiceMovimiento: 0 }, new GeneradorAleatorioFijo([0.5, 0.1, 0.0, 0.5]));
+      assert.strictEqual(resQuema.accionJugador?.estadoAplicado, 'QUEMADURA');
+
+      // Quimera Tricéfala: DESGARRO aplica SANGRADO (DoT 7%), nunca VENENO
+      const resDesgarro = resolverRonda(aliadaFuego, rival, estadoVacio('aliada-1'), { indiceMovimiento: 1 }, new GeneradorAleatorioFijo([0.5, 0.1, 0.0, 0.5]));
+      assert.strictEqual(resDesgarro.accionJugador?.estadoAplicado, 'SANGRADO');
+      assert.ok(resDesgarro.estadoBatalla.rival.estados.some((e) => e.codigo === 'SANGRADO'));
+      assert.strictEqual(calcularDot('SANGRADO', 100), 7);
+
+      // CONDENA aplica MALDICION (DoT 7%), nunca VENENO
+      const resCondena = resolverRonda(aliadaFuego, rival, estadoVacio('aliada-1'), { indiceMovimiento: 2 }, new GeneradorAleatorioFijo([0.5, 0.1, 0.0, 0.5]));
+      assert.strictEqual(resCondena.accionJugador?.estadoAplicado, 'MALDICION');
+      assert.strictEqual(calcularDot('MALDICION', 100), 7);
+
+      // MIEDO aplica MIEDO (nunca PARALISIS eléctrica) y ENREDO/STUN/CEGUERA mapean a sus estados propios
+      assert.strictEqual(EFECTO_A_ESTADO.MIEDO, 'MIEDO');
+      assert.strictEqual(EFECTO_A_ESTADO.TERROR, 'MIEDO');
+      assert.strictEqual(EFECTO_A_ESTADO.CEGUERA, 'CEGUERA');
+      assert.strictEqual(EFECTO_A_ESTADO.CONFUSION, 'CEGUERA');
+      assert.strictEqual(EFECTO_A_ESTADO.STUN, 'ATURDIMIENTO');
+      assert.strictEqual(EFECTO_A_ESTADO.ENREDO, 'ENREDO');
+      assert.strictEqual('DISTANCIA' in EFECTO_A_ESTADO, false);
     });
 
     it('Cobertura de efectos directos: VEL_UP otorga +15% Resonancia táctica y bonus de aceleración', () => {
@@ -686,6 +755,7 @@ describe('Motor de Combate Táctico y Afinidades Elementales (Subfase 10k)', () 
         'CRITICO',
         'EJECUCION',
         'EMPUJE',
+        'DISTANCIA',
         'ATQ_UP',
         'DEF_DOWN',
         'ATQ_DOWN',
@@ -716,6 +786,73 @@ describe('Motor de Combate Táctico y Afinidades Elementales (Subfase 10k)', () 
           `El efecto '${efecto}' presente en el bestiario no está cubierto ni en EFECTO_A_ESTADO ni en EFECTOS_DIRECTOS`,
         );
       }
+    });
+
+    it('resolverRonda aplica el elemento propio del movimiento contra doble afinidad del defensor (Subfase 10w)', () => {
+      // Remorhaz Glaciar (fuego/hielo) usa Mordedura Glacial (hielo) contra Elemental Fuego (fuego) -> 0.75 DESVENTAJA
+      const remorhaz = crearAliada({
+        nombre: 'Remorhaz Glaciar',
+        elemento: 'fuego',
+        elementoSecundario: 'hielo',
+        movimientos: [
+          {
+            nombre: 'Mordedura Glacial',
+            poder: 22,
+            tipoAccion: 'Ataque melé',
+            efecto: 'ENFRIAMIENTO',
+            elemento: 'hielo',
+          },
+          {
+            nombre: 'Descarga Eléctrica',
+            poder: 20,
+            tipoAccion: 'Ataque a distancia',
+            efecto: 'PARALISIS',
+            elemento: 'rayo',
+          },
+        ],
+      });
+      const elementalAgua = crearRival({
+        nombre: 'Elemental Agua',
+        elemento: 'agua',
+        elementoSecundario: 'hielo',
+        hpActual: 200,
+        hpMaximo: 200,
+      });
+
+      const gen = new GeneradorAleatorioFijo([0.5, 0.99, 0.0, 0.5, 0.99]);
+      const resDevastador = resolverRonda(
+        remorhaz,
+        elementalAgua,
+        estadoVacio('aliada-1'),
+        { indiceMovimiento: 1 },
+        gen,
+      );
+
+      assert.strictEqual(resDevastador.accionJugador?.elementoMovimiento, 'rayo');
+      assert.strictEqual(resDevastador.accionJugador?.multiplicadorAfinidad, 2.25);
+      assert.strictEqual(resDevastador.accionJugador?.efectividad, 'VENTAJA');
+      assert.ok(
+        resDevastador.mensajes.some((m) => m.includes('DEVASTADOR (x2.25)')),
+        'Debe registrar mensaje de impacto devastador x2.25',
+      );
+
+      // Contra Elemental Fuego usando Mordedura Glacial (hielo) -> 0.75 DESVENTAJA (no 0.75 por fuego sino por hielo)
+      const elementalFuego = crearRival({
+        nombre: 'Elemental Fuego',
+        elemento: 'fuego',
+        hpActual: 200,
+        hpMaximo: 200,
+      });
+      const resHielo = resolverRonda(
+        remorhaz,
+        elementalFuego,
+        estadoVacio('aliada-1'),
+        { indiceMovimiento: 0 },
+        new GeneradorAleatorioFijo([0.5, 0.99, 0.0, 0.5, 0.99]),
+      );
+      assert.strictEqual(resHielo.accionJugador?.elementoMovimiento, 'hielo');
+      assert.strictEqual(resHielo.accionJugador?.multiplicadorAfinidad, 0.75);
+      assert.strictEqual(resHielo.accionJugador?.efectividad, 'DESVENTAJA');
     });
   });
 });

@@ -106,6 +106,7 @@ model Especie {
   slug            String          @unique
   tipo            String
   elemento        String          @default("fisico")
+  elementoSecundario String?      @map("elemento_secundario")
   challengeRating Float           @map("challenge_rating")
   hpBase          Int             @map("hp_base")
   ataqueBase      Int             @map("ataque_base")
@@ -132,6 +133,7 @@ model Movimiento {
   poder          Float
   slot           Int     @default(1)
   efecto         String?
+  elemento       String?
 
   especie        Especie @relation(fields: [especieId], references: [id], onDelete: Cascade)
 

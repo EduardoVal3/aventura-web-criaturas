@@ -15,6 +15,82 @@ export const ETIQUETA_EFECTIVIDAD: Record<
   NEUTRAL: null,
 });
 
+export interface DescripcionEfectividad {
+  esVentaja: boolean;
+  esDesventaja: boolean;
+  textoChip: string | null;
+  textoCompacto: string | null;
+  etiquetaImpacto: string | null;
+  claseChip: string;
+}
+
+/**
+ * Traduce un multiplicador elemental autoritativo (2.25, 1.5, 1.0, 0.75, 0.5625) a etiquetas retro.
+ */
+export function describirEfectividadMultiplicador(
+  multiplicador?: number | null,
+  etiqueta?: EtiquetaEfectividad | null,
+): DescripcionEfectividad {
+  if (typeof multiplicador === "number") {
+    if (multiplicador >= 2.0) {
+      return {
+        esVentaja: true,
+        esDesventaja: false,
+        textoChip: "¡x2.25!",
+        textoCompacto: "x2.25",
+        etiquetaImpacto: "¡DEVASTADOR x2.25!",
+        claseChip: "border-amber-400 text-amber-200 bg-amber-500/20",
+      };
+    }
+    if (multiplicador > 1.0) {
+      return {
+        esVentaja: true,
+        esDesventaja: false,
+        textoChip: "¡EFICAZ!",
+        textoCompacto: "x1.5",
+        etiquetaImpacto: "¡MUY EFICAZ x1.5!",
+        claseChip: "border-emerald-500 text-emerald-300 bg-emerald-500/10",
+      };
+    }
+    if (multiplicador <= 0.6) {
+      return {
+        esVentaja: false,
+        esDesventaja: true,
+        textoChip: "RES. x0.56",
+        textoCompacto: "x0.56",
+        etiquetaImpacto: "MUY RESISTIDO x0.56",
+        claseChip: "border-slate-500 text-slate-300 bg-slate-700/25",
+      };
+    }
+    if (multiplicador < 1.0) {
+      return {
+        esVentaja: false,
+        esDesventaja: true,
+        textoChip: "RESISTIDO",
+        textoCompacto: "x0.75",
+        etiquetaImpacto: "RESISTIDO x0.75",
+        claseChip: "border-stone-500 text-stone-300 bg-stone-500/10",
+      };
+    }
+    return {
+      esVentaja: false,
+      esDesventaja: false,
+      textoChip: null,
+      textoCompacto: null,
+      etiquetaImpacto: null,
+      claseChip: "",
+    };
+  }
+
+  if (etiqueta === "VENTAJA") {
+    return describirEfectividadMultiplicador(1.5, etiqueta);
+  }
+  if (etiqueta === "DESVENTAJA") {
+    return describirEfectividadMultiplicador(0.75, etiqueta);
+  }
+  return describirEfectividadMultiplicador(1.0, "NEUTRAL");
+}
+
 /**
  * Calcula el número de bloques activos (0 a 10) de la barra de resonancia.
  * 100 % de resonancia produce 10 bloques completos.
@@ -68,8 +144,12 @@ export function construirSlotsTacticos(
 export type IconoEstadoLucide =
   | "Flame"
   | "Skull"
+  | "Droplets"
+  | "Ghost"
   | "Snowflake"
   | "Zap"
+  | "Sparkles"
+  | "EyeOff"
   | "ShieldAlert"
   | "Shield";
 
@@ -86,8 +166,14 @@ export interface DescripcionEstado {
 export const ESTILOS_ESTADO: Record<CodigoEstado, string> = {
   QUEMADURA: "border-red-500/80 text-red-400 bg-red-500/15",
   VENENO: "border-emerald-500/80 text-emerald-400 bg-emerald-500/15",
+  SANGRADO: "border-rose-500/85 text-rose-300 bg-rose-600/20",
+  MALDICION: "border-purple-500/85 text-purple-300 bg-purple-600/20",
   ESCARCHA: "border-cyan-500/80 text-cyan-400 bg-cyan-500/15",
   PARALISIS: "border-amber-400/80 text-amber-300 bg-amber-400/15",
+  ATURDIMIENTO: "border-yellow-400/80 text-yellow-200 bg-yellow-500/20",
+  ENREDO: "border-lime-500/80 text-lime-300 bg-lime-600/20",
+  MIEDO: "border-indigo-400/85 text-indigo-200 bg-indigo-600/20",
+  CEGUERA: "border-slate-400/85 text-slate-200 bg-slate-600/25",
   PETRIFICACION: "border-stone-400/80 text-stone-300 bg-stone-500/25",
   BASTION: "border-blue-400/80 text-blue-300 bg-blue-500/15",
 };
@@ -98,27 +184,57 @@ const DESCRIPCIONES_BASE_ESTADO: Record<
 > = {
   QUEMADURA: {
     icono: "Flame",
-    descripcion: "Daño ígneo residual al final de cada ronda",
+    descripcion: "Daño ígneo residual al final de cada ronda (8% HP)",
     claseEstilo: ESTILOS_ESTADO.QUEMADURA,
   },
   VENENO: {
     icono: "Skull",
-    descripcion: "Daño tóxico continuo al final de cada ronda",
+    descripcion: "Daño tóxico continuo al final de cada ronda (6% HP)",
     claseEstilo: ESTILOS_ESTADO.VENENO,
+  },
+  SANGRADO: {
+    icono: "Droplets",
+    descripcion: "Hemorragia por desgarro al final de cada ronda (7% HP)",
+    claseEstilo: ESTILOS_ESTADO.SANGRADO,
+  },
+  MALDICION: {
+    icono: "Ghost",
+    descripcion: "Condena umbría que drena vitalidad cada ronda (7% HP)",
+    claseEstilo: ESTILOS_ESTADO.MALDICION,
   },
   ESCARCHA: {
     icono: "Snowflake",
-    descripcion: "Ralentiza el tiempo de reacción y entumece al portador",
+    descripcion: "Reduce la velocidad a la mitad y entumece al portador",
     claseEstilo: ESTILOS_ESTADO.ESCARCHA,
   },
   PARALISIS: {
     icono: "Zap",
-    descripcion: "Descargas que provocan riesgo de perder el turno de acción",
+    descripcion: "Descargas eléctricas con riesgo de perder el turno (25%)",
     claseEstilo: ESTILOS_ESTADO.PARALISIS,
+  },
+  ATURDIMIENTO: {
+    icono: "Sparkles",
+    descripcion: "Conmoción física con riesgo de perder el turno (25%)",
+    claseEstilo: ESTILOS_ESTADO.ATURDIMIENTO,
+  },
+  ENREDO: {
+    icono: "ShieldAlert",
+    descripcion: "Atadura que reduce velocidad a la mitad y frena ataques (20%)",
+    claseEstilo: ESTILOS_ESTADO.ENREDO,
+  },
+  MIEDO: {
+    icono: "Ghost",
+    descripcion: "Reduce el daño causado (-20%) y puede hacer vacilar el turno",
+    claseEstilo: ESTILOS_ESTADO.MIEDO,
+  },
+  CEGUERA: {
+    icono: "EyeOff",
+    descripcion: "Desorientación sensorial con riesgo de fallar el ataque (25%)",
+    claseEstilo: ESTILOS_ESTADO.CEGUERA,
   },
   PETRIFICACION: {
     icono: "ShieldAlert",
-    descripcion: "Endurecimiento pétreo severo que bloquea movimientos",
+    descripcion: "Endurecimiento pétreo que bloquea acciones (+50% Defensa)",
     claseEstilo: ESTILOS_ESTADO.PETRIFICACION,
   },
   BASTION: {
@@ -172,6 +288,9 @@ export function sonidoDeGolpe(accion?: AccionCombate | null): string {
 export type TipoIconoEfecto =
   | "Flame"
   | "Skull"
+  | "Droplets"
+  | "Ghost"
+  | "EyeOff"
   | "Snowflake"
   | "Zap"
   | "ShieldAlert"
@@ -402,11 +521,11 @@ const TABLA_BADGES_EFECTOS: Readonly<
     claseEstilo: "border-violet-400/80 text-violet-300 bg-violet-600/25",
   },
 
-  // Sacro, luz y purificación
+  // Sacro, luz y purificación (en motor-combate.ts, LUZ sana 15% HP y purifica aflicciones)
   LUZ: {
-    nombre: "Luz",
-    icono: "Sparkles",
-    claseEstilo: "border-yellow-300/80 text-yellow-200 bg-yellow-400/20",
+    nombre: "Sanación",
+    icono: "HeartPulse",
+    claseEstilo: "border-amber-300/80 text-amber-200 bg-amber-400/20",
   },
   PURIFICACION: {
     nombre: "Purificación",
@@ -439,13 +558,23 @@ const TABLA_BADGES_EFECTOS: Readonly<
   },
   HERIDA: {
     nombre: "Herida",
-    icono: "Swords",
-    claseEstilo: "border-red-500/80 text-red-300 bg-red-600/20",
+    icono: "Droplets",
+    claseEstilo: "border-rose-500/80 text-rose-300 bg-rose-600/20",
   },
   DESGARRO: {
     nombre: "Desgarro",
-    icono: "Skull",
+    icono: "Droplets",
     claseEstilo: "border-rose-500/80 text-rose-300 bg-rose-700/25",
+  },
+  SANGRADO: {
+    nombre: "Sangrado",
+    icono: "Droplets",
+    claseEstilo: "border-rose-500/85 text-rose-300 bg-rose-600/20",
+  },
+  MALDICION: {
+    nombre: "Maldición",
+    icono: "Ghost",
+    claseEstilo: "border-purple-500/85 text-purple-300 bg-purple-600/20",
   },
   EJECUCION: {
     nombre: "Ejecución",

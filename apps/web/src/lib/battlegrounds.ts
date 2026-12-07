@@ -174,3 +174,63 @@ export function proyectarPlataformaEnArena(
     yPct: (yPx / altoArena) * 100,
   };
 }
+
+export interface ProyectorEscenarioCanvas {
+  /** Convierte un punto (x%, y%) del arte 800×450 a coordenadas exactas del lienzo pixel-art. */
+  aCanvas: (xPct: number, yPct: number) => { x: number; y: number };
+  /** Escala horizontal relativa respecto a una referencia de 360 px de ancho. */
+  escala: number;
+  anchoCanvas: number;
+  altoCanvas: number;
+}
+
+/**
+ * Crea un proyector rápido O(1) para anclar efectos ambientales (lava, auroras, runas, relámpagos)
+ * a los elementos exactos de cada ilustración 800×450 respetando CSS object-cover y object-position.
+ */
+export function crearProyectorEscenarioCanvas(
+  foco: PuntoPlataforma,
+  dimensiones: DimensionesArenaProyeccion | null,
+  anchoCanvas: number,
+  altoCanvas: number,
+  aspectoImagen = ASPECTO_ESCENARIO_CANONICO,
+): ProyectorEscenarioCanvas {
+  const anchoFondo = dimensiones?.anchoFondo ?? anchoCanvas;
+  const altoFondo = dimensiones?.altoFondo ?? altoCanvas;
+  const anchoArena = dimensiones?.anchoArena ?? anchoCanvas;
+  const altoArena = dimensiones?.altoArena ?? altoCanvas;
+  const offsetSuperior = dimensiones?.offsetSuperior ?? 0;
+
+  const aspectoContenedor = anchoFondo / Math.max(1, altoFondo);
+  let anchoRenderizado: number;
+  let altoRenderizado: number;
+  if (aspectoContenedor >= aspectoImagen) {
+    anchoRenderizado = anchoFondo;
+    altoRenderizado = anchoFondo / aspectoImagen;
+  } else {
+    altoRenderizado = altoFondo;
+    anchoRenderizado = altoFondo * aspectoImagen;
+  }
+
+  const despX = (anchoFondo - anchoRenderizado) * (foco.x / 100);
+  const despY = (altoFondo - altoRenderizado) * (foco.y / 100) - offsetSuperior;
+  const rx = anchoCanvas / Math.max(1, anchoArena);
+  const ry = altoCanvas / Math.max(1, altoArena);
+
+  const origenX = despX * rx;
+  const origenY = despY * ry;
+  const anchoImgCanvas = anchoRenderizado * rx;
+  const altoImgCanvas = altoRenderizado * ry;
+
+  return {
+    aCanvas(xPct: number, yPct: number) {
+      return {
+        x: origenX + (xPct / 100) * anchoImgCanvas,
+        y: origenY + (yPct / 100) * altoImgCanvas,
+      };
+    },
+    escala: Math.max(0.6, anchoImgCanvas / 360),
+    anchoCanvas,
+    altoCanvas,
+  };
+}

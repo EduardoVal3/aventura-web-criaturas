@@ -2604,6 +2604,24 @@ Al probar la aplicación desplegada en teléfonos reales y auditar el código fu
   - **Coherencia de iconos (`combate-tactico.ts`, `PantallaCombate.tsx`, `PantallaCatalogo.tsx`):** `DESGARRO` y `HERIDA` pasan a icono `Droplets` y se incorporan las claves `SANGRADO` y `MALDICION` en `TABLA_BADGES_EFECTOS`.
 - **Verificación (`10aa`):** **126 / 126 pruebas Web aprobadas** (validando píxeles reales en las 6 arenas vivas e iconos de sangrado en [verificacion-vfx-combate.spec.ts](file:///c:/Users/USER/Desktop/projects/Proyecto%20Integrador%20ISC305%20Aventura%20Web%20Criaturas/apps/web/test/verificacion-vfx-combate.spec.ts)), **`0` errores y `34` advertencias base en `oxlint`** y compilación Vite limpia (`2227` módulos).
 
+### 43.7 Elevación HD-2D de las 6 Arenas Vivas con Paralaje Dual `back` / `front` (`Sub-Fase 10ab`)
+
+- **Diagnóstico inicial y auditoría visual:** Tras inspeccionar los 6 biomas de la subfase `10aa`, las animaciones ambientales resultaban demasiado sutiles sobre las ilustraciones `800×450`: trazos con `p.line` a baja opacidad producían tramado discontinuo (*Bayer dithering*) y la ausencia de un plano atmosférico frontal restaba sensación de profundidad tridimensional alrededor de las criaturas.
+- **Mejoras implementadas:**
+  - **Arquitectura HD-2D en doble capa ([vfx-arenas-pixel.ts](file:///c:/Users/USER/Desktop/projects/Proyecto%20Integrador%20ISC305%20Aventura%20Web%20Criaturas/apps/web/src/lib/vfx-arenas-pixel.ts), [CapaVfxCombate.tsx](file:///c:/Users/USER/Desktop/projects/Proyecto%20Integrador%20ISC305%20Aventura%20Web%20Criaturas/apps/web/src/components/combate/CapaVfxCombate.tsx), [pixelfx.d.ts](file:///c:/Users/USER/Desktop/projects/Proyecto%20Integrador%20ISC305%20Aventura%20Web%20Criaturas/apps/web/src/types/pixelfx.d.ts)):** Incorporación de primitivos suaves (`dibujarHazVolumetrico` continuo, `dibujarBandaBruma` elíptica horizontal libre de círculos sueltos, `dibujarOndaAgua` continua, `dibujarRelampagoBifurcado` con trazo sólido, `dibujarSiluetaAlada` y `dibujarEstrellaFugaz`) y de la función `dibujarEscenarioFrenteArena` sobre `frameFront` (`z-[15]`, delante de sprites y detrás de impactos y HUD `z-20`) para generar paralaje atmosférico sin obstruir a los combatientes.
+  - **Coreografía específica por bioma:**
+    1. *Praderas del Amanecer:* 4 haces solares volumétricos continuos desde el sol naciente, bandada de 4 aves aleteando en el cielo dorado, glifos verticales y espirales rúnicas en los 4 monolitos, ráfagas de brisa y polen dorado en paralaje frontal.
+    2. *Riberas del Lago Espejo:* Cielo estrellado con estrella fugaz periódica, anillos concéntricos continuos expandiéndose sobre el lago, reflejo lunar ondulante, bandas horizontales de bruma arcana púrpura, fuegos fatuos cian con cola en las 5 cañas y neblina baja frontal.
+    3. *Bosque Susurrante:* 4 rayos de luz catedralicios meciéndose entre las copas, espiral espiritual sobre el altar musgoso, hojas pixel-art cayendo en doble plano (`back` y `front`) y enjambre de 28 luciérnagas orgánicas.
+    4. *Paso de los Riscos:* Relámpagos bifurcados con destello amplio de nubes de tormenta en dos frentes, gotas incandescentes recorriendo las 4 vetas de magma, columnas de humo volcánico, bancos horizontales de nubes abismales y ráfagas diagonales de brasas en `back` y `front`.
+    5. *Cueva Umbría:* 5 cascadas continuas de lava con múltiples hilos y salpicaduras en la base, burbujas de magma hinchándose y estallando en el río inferior, arcos bifurcados de plasma violeta en la grieta abisal, siluetas de murciélagos con reborde arcano, destellos en estrella de 4 puntas en los cristales amatista y brasas frontales.
+    6. *Pico de la Cumbre:* Doble cortina ondulante de aurora boreal (esmeralda, cian y ribete violeta con hilos verticales polares), estrella fugaz, destellos prismáticos en agujas de hielo, brillo móvil sobre el lago helado y ventisca ártica en 3 profundidades con neblina glacial frontal.
+  - **Sin cambios en reglas de servidor ni contratos REST;** 100 % compatible con `prefers-reduced-motion: reduce`, pausa en `visibilitychange` y cero emojis unicode (`R1`).
+- **Verificación (`10ab`):**
+  - **Rendimiento verificado en Node (`360×202`):** entre `0.34 ms` y `1.38 ms` promedio por cuadro en las 6 arenas (`< 5 %` del presupuesto de 30 FPS).
+  - **Pruebas unitarias Web (`pnpm --filter web test`):** **126 / 126 pruebas aprobadas** (`0` fallos), verificando cobertura rica en `frameBack`, paralaje en `frameFront` y cableado de `dibujarEscenarioFrenteArena` en [verificacion-vfx-combate.spec.ts](file:///c:/Users/USER/Desktop/projects/Proyecto%20Integrador%20ISC305%20Aventura%20Web%20Criaturas/apps/web/test/verificacion-vfx-combate.spec.ts).
+  - **Linter y Compilación (`pnpm --filter web lint`, `pnpm --filter web build`):** `0` errores (`34` advertencias preexistentes, `0` nuevas) y compilación Vite limpia (`2227` módulos en `3.50 s`).
+
 
 
 

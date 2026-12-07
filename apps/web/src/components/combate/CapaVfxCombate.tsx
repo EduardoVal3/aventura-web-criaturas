@@ -54,6 +54,11 @@ import {
   type EspecificacionEfectoVfx,
   type EspecificacionProyectilVfx,
 } from "@/lib/vfx-combate";
+import {
+  EFECTO_ESCARCHA_AURA,
+  EFECTO_PARALISIS_ESTATICA,
+  EFECTO_QUEMADURA_BRASAS,
+} from "@/lib/vfx-estados-pixel";
 
 const CATALOGO_MODULOS_VFX: Record<ClaveEfectoPixelFx, PixelFxModulo> = {
   fireball: fxFireball,
@@ -87,6 +92,9 @@ const CATALOGO_MODULOS_VFX: Record<ClaveEfectoPixelFx, PixelFxModulo> = {
   "poison-cloud": fxPoisonCloud,
   "ice-crystal": fxIceCrystal,
   "spark-arc": fxSparkArc,
+  "paralisis-estatica": EFECTO_PARALISIS_ESTATICA,
+  "quemadura-brasas": EFECTO_QUEMADURA_BRASAS,
+  "escarcha-aura": EFECTO_ESCARCHA_AURA,
 };
 
 export type LadoCombateVfx = "aliado" | "rival";
@@ -371,6 +379,7 @@ export function CapaVfxCombate({
           flip,
           light: spec.light ?? 1.0,
           ...(spec.palette ? { palette: spec.palette } : {}),
+          ...(spec.opcionesExtra ?? {}),
           seed: (siguienteIdRef.current * 17) % 101,
         });
         if (spec.precalentamiento > 0) {

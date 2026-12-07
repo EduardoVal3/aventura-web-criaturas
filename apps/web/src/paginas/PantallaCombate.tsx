@@ -58,6 +58,9 @@ import {
   Sparkles,
   Flame,
   Skull,
+  Droplets,
+  Ghost,
+  EyeOff,
   Snowflake,
   Zap,
   ShieldAlert,
@@ -99,6 +102,7 @@ import {
   resolverVfxAtaque,
   resolverVfxCaptura,
   resolverVfxCuracion,
+  resolverVfxPulsoDot,
 } from "@/lib/vfx-combate";
 
 const ICONOS_EFECTO_LUCIDE: Record<
@@ -124,6 +128,9 @@ const ICONOS_ESTADO: Record<
 > = {
   Flame,
   Skull,
+  Droplets,
+  Ghost,
+  EyeOff,
   Snowflake,
   Zap,
   ShieldAlert,
@@ -499,24 +506,7 @@ export function PantallaCombate() {
         await new Promise((resolver) => setTimeout(resolver, 400));
         reproducirSonido("dot");
 
-        const vfxDot =
-          efecto.codigo === "QUEMADURA"
-            ? {
-                clave: "spirit-flame" as const,
-                ancla: "pies" as const,
-                velocidad: 1.6,
-                precalentamiento: 0.1,
-                duracionMs: 520,
-                light: 0.95,
-              }
-            : {
-                clave: "acid-splash" as const,
-                ancla: "pies" as const,
-                velocidad: 1.9,
-                precalentamiento: 0.1,
-                duracionMs: 560,
-                light: 0.9,
-              };
+        const vfxDot = resolverVfxPulsoDot(efecto.codigo);
 
         if (efecto.objetivo === "ALIADA") {
           refVfxArena.current?.reproducirImpacto("aliado", vfxDot);

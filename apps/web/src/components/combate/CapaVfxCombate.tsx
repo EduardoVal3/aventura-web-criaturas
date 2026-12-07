@@ -55,9 +55,16 @@ import {
   type EspecificacionProyectilVfx,
 } from "@/lib/vfx-combate";
 import {
+  EFECTO_ATURDIMIENTO_ESTRELLAS,
+  EFECTO_CEGUERA_BRUMA,
+  EFECTO_ENREDO_ATADURA,
   EFECTO_ESCARCHA_AURA,
+  EFECTO_MALDICION_SOMBRA,
+  EFECTO_MIEDO_AURA,
   EFECTO_PARALISIS_ESTATICA,
   EFECTO_QUEMADURA_BRASAS,
+  EFECTO_SANGRADO_CORTE,
+  EFECTO_VENENO_BURBUJAS,
 } from "@/lib/vfx-estados-pixel";
 
 const CATALOGO_MODULOS_VFX: Record<ClaveEfectoPixelFx, PixelFxModulo> = {
@@ -95,6 +102,13 @@ const CATALOGO_MODULOS_VFX: Record<ClaveEfectoPixelFx, PixelFxModulo> = {
   "paralisis-estatica": EFECTO_PARALISIS_ESTATICA,
   "quemadura-brasas": EFECTO_QUEMADURA_BRASAS,
   "escarcha-aura": EFECTO_ESCARCHA_AURA,
+  "veneno-burbujas": EFECTO_VENENO_BURBUJAS,
+  "sangrado-corte": EFECTO_SANGRADO_CORTE,
+  "maldicion-sombra": EFECTO_MALDICION_SOMBRA,
+  "aturdimiento-estrellas": EFECTO_ATURDIMIENTO_ESTRELLAS,
+  "enredo-atadura": EFECTO_ENREDO_ATADURA,
+  "miedo-aura": EFECTO_MIEDO_AURA,
+  "ceguera-bruma": EFECTO_CEGUERA_BRUMA,
 };
 
 export type LadoCombateVfx = "aliado" | "rival";

@@ -15,6 +15,82 @@ export const ETIQUETA_EFECTIVIDAD: Record<
   NEUTRAL: null,
 });
 
+export interface DescripcionEfectividad {
+  esVentaja: boolean;
+  esDesventaja: boolean;
+  textoChip: string | null;
+  textoCompacto: string | null;
+  etiquetaImpacto: string | null;
+  claseChip: string;
+}
+
+/**
+ * Traduce un multiplicador elemental autoritativo (2.25, 1.5, 1.0, 0.75, 0.5625) a etiquetas retro.
+ */
+export function describirEfectividadMultiplicador(
+  multiplicador?: number | null,
+  etiqueta?: EtiquetaEfectividad | null,
+): DescripcionEfectividad {
+  if (typeof multiplicador === "number") {
+    if (multiplicador >= 2.0) {
+      return {
+        esVentaja: true,
+        esDesventaja: false,
+        textoChip: "¡x2.25!",
+        textoCompacto: "x2.25",
+        etiquetaImpacto: "¡DEVASTADOR x2.25!",
+        claseChip: "border-amber-400 text-amber-200 bg-amber-500/20",
+      };
+    }
+    if (multiplicador > 1.0) {
+      return {
+        esVentaja: true,
+        esDesventaja: false,
+        textoChip: "¡EFICAZ!",
+        textoCompacto: "x1.5",
+        etiquetaImpacto: "¡MUY EFICAZ x1.5!",
+        claseChip: "border-emerald-500 text-emerald-300 bg-emerald-500/10",
+      };
+    }
+    if (multiplicador <= 0.6) {
+      return {
+        esVentaja: false,
+        esDesventaja: true,
+        textoChip: "RES. x0.56",
+        textoCompacto: "x0.56",
+        etiquetaImpacto: "MUY RESISTIDO x0.56",
+        claseChip: "border-slate-500 text-slate-300 bg-slate-700/25",
+      };
+    }
+    if (multiplicador < 1.0) {
+      return {
+        esVentaja: false,
+        esDesventaja: true,
+        textoChip: "RESISTIDO",
+        textoCompacto: "x0.75",
+        etiquetaImpacto: "RESISTIDO x0.75",
+        claseChip: "border-stone-500 text-stone-300 bg-stone-500/10",
+      };
+    }
+    return {
+      esVentaja: false,
+      esDesventaja: false,
+      textoChip: null,
+      textoCompacto: null,
+      etiquetaImpacto: null,
+      claseChip: "",
+    };
+  }
+
+  if (etiqueta === "VENTAJA") {
+    return describirEfectividadMultiplicador(1.5, etiqueta);
+  }
+  if (etiqueta === "DESVENTAJA") {
+    return describirEfectividadMultiplicador(0.75, etiqueta);
+  }
+  return describirEfectividadMultiplicador(1.0, "NEUTRAL");
+}
+
 /**
  * Calcula el número de bloques activos (0 a 10) de la barra de resonancia.
  * 100 % de resonancia produce 10 bloques completos.

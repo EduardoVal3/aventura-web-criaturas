@@ -78,10 +78,13 @@ import {
   Compass,
 } from "lucide-react";
 import { useAutenticacion } from "@/contextos/ContextoAutenticacion";
-import { TRADUCCION_ELEMENTOS } from "@/lib/catalogo-historial";
+import {
+  TRADUCCION_ELEMENTOS,
+  obtenerAfinidadesCriatura,
+} from "@/lib/catalogo-historial";
 import {
   construirSlotsTacticos,
-  ETIQUETA_EFECTIVIDAD,
+  describirEfectividadMultiplicador,
   sonidoDeGolpe,
   resolverBadgeEfectoMovimiento,
   describirEstado,
@@ -377,9 +380,10 @@ export function PantallaCombate() {
   const resolverEtiquetaImpacto = (accion?: AccionCombate | null): string | null => {
     if (!accion) return null;
     if (accion.esInsignia) return "¡INSIGNIA!";
-    if (accion.efectividad === "VENTAJA") return "¡MUY EFICAZ x1.5!";
-    if (accion.efectividad === "DESVENTAJA") return "RESISTIDO x0.75";
-    return null;
+    return describirEfectividadMultiplicador(
+      accion.multiplicadorAfinidad,
+      accion.efectividad,
+    ).etiquetaImpacto;
   };
 
   type CoreografiaCarta = "INSIGNIA" | "DEFENSIVO" | "ELEMENTAL" | "FISICO";
@@ -408,13 +412,17 @@ export function PantallaCombate() {
       case "fuego":
         return "bg-orange-400 border-red-700 shadow-[0_0_12px_#fb923c]";
       case "agua":
-        return "bg-cyan-300 border-blue-700 shadow-[0_0_12px_#22d3ee]";
+        return "bg-blue-400 border-blue-800 shadow-[0_0_12px_#60a5fa]";
+      case "hielo":
+        return "bg-cyan-200 border-cyan-600 shadow-[0_0_14px_#67e8f9]";
+      case "rayo":
+        return "bg-amber-300 border-yellow-600 shadow-[0_0_14px_#fde047]";
       case "natura":
         return "bg-emerald-400 border-green-800 shadow-[0_0_12px_#34d399]";
       case "sombra":
         return "bg-purple-400 border-purple-900 shadow-[0_0_12px_#c084fc]";
       case "luz":
-        return "bg-amber-300 border-yellow-700 shadow-[0_0_12px_#fcd34d]";
+        return "bg-amber-200 border-yellow-700 shadow-[0_0_12px_#fcd34d]";
       default:
         return "bg-slate-200 border-slate-700 shadow-[0_0_10px_#e2e8f0]";
     }
@@ -441,7 +449,9 @@ export function PantallaCombate() {
         setAnimacionRival("anim-embestida-rival");
         setProyectilActivo({
           direccion: "rival-a-aliado",
-          claseColor: colorProyectilPorAfinidad(rival?.afinidad),
+          claseColor: colorProyectilPorAfinidad(
+            contraataque.elementoMovimiento ?? rival?.afinidad,
+          ),
         });
         await new Promise((resolver) => setTimeout(resolver, 360));
         setProyectilActivo(null);
@@ -451,7 +461,9 @@ export function PantallaCombate() {
         reproducirSonido(sonidoDeGolpe(contraataque));
         setImpactoVisual({
           objetivo: "aliado",
-          claseColor: colorProyectilPorAfinidad(rival?.afinidad),
+          claseColor: colorProyectilPorAfinidad(
+            contraataque.elementoMovimiento ?? rival?.afinidad,
+          ),
         });
         setTimeout(() => setImpactoVisual(null), 320);
         setAnimacionAliado("anim-sacudida anim-parpadeo-dano");
@@ -564,7 +576,11 @@ export function PantallaCombate() {
           } else if (coreografia === "ELEMENTAL") {
             setProyectilActivo({
               direccion: "aliado-a-rival",
-              claseColor: colorProyectilPorAfinidad(aliado?.afinidad),
+              claseColor: colorProyectilPorAfinidad(
+                resultado.accionJugador.elementoMovimiento ??
+                  movSeleccionado?.elemento ??
+                  aliado?.afinidad,
+              ),
             });
             await new Promise((resolver) => setTimeout(resolver, 240));
             setProyectilActivo(null);
@@ -580,7 +596,11 @@ export function PantallaCombate() {
             claseColor:
               coreografia === "INSIGNIA"
                 ? "bg-amber-300 border-amber-500 shadow-[0_0_20px_#fbbf24]"
-                : colorProyectilPorAfinidad(aliado?.afinidad),
+                : colorProyectilPorAfinidad(
+                    resultado.accionJugador.elementoMovimiento ??
+                      movSeleccionado?.elemento ??
+                      aliado?.afinidad,
+                  ),
           });
           setTimeout(() => setImpactoVisual(null), 320);
           setAnimacionRival("anim-sacudida anim-parpadeo-dano");
@@ -1048,6 +1068,20 @@ export function PantallaCombate() {
     (c) => c.criaturaId !== aliado.criaturaId && c.hpActual > 0,
   ).length;
   const etiquetaCruce = encuentro?.efectividadAliadaSobreRival?.etiqueta;
+  const infoCruceGlobal = describirEfectividadMultiplicador(
+    encuentro?.efectividadAliadaSobreRival?.multiplicador,
+    etiquetaCruce as "VENTAJA" | "DESVENTAJA" | "NEUTRAL" | undefined,
+  );
+  const afinidadesRival = obtenerAfinidadesCriatura(
+    rival.afinidad,
+    rival.afinidadSecundaria,
+    rival.afinidades,
+  );
+  const afinidadesAliado = obtenerAfinidadesCriatura(
+    aliado.afinidad,
+    aliado.afinidadSecundaria,
+    aliado.afinidades,
+  );
 
   const zonaCombateId = obtenerSlugZonaPorCriatura(rival.slug);
   const calibracionArena = obtenerCalibracionArena(zonaCombateId);
@@ -1080,22 +1114,22 @@ export function PantallaCombate() {
         {/* Cabecera Superior: Afinidad de Cruce (solo móvil), Indicador Ornato de Turno y Botón de Pausa */}
         <div className="flex items-center justify-between gap-1.5 px-2.5 sm:px-3 md:px-6 pt-zona-segura pb-1 sm:pt-2.5 z-20 bg-gradient-to-b from-black/60 via-black/25 to-transparent sm:bg-none">
           <div className="min-w-8 flex items-center shrink-0">
-            {etiquetaCruce === "VENTAJA" && (
+            {infoCruceGlobal.esVentaja && infoCruceGlobal.textoCompacto && (
               <span
-                title="Ventaja elemental (x1.5)"
+                title={`Ventaja elemental (${infoCruceGlobal.textoCompacto})`}
                 className="sm:hidden inline-flex items-center gap-0.5 px-1 py-1 bg-emerald-950/90 border-2 border-emerald-400 text-emerald-300 shadow-[2px_2px_0_0_#000] retro text-[6px]"
               >
                 <ChevronsUp className="size-2.5 shrink-0" aria-hidden="true" />
-                <span>x1.5</span>
+                <span>{infoCruceGlobal.textoCompacto}</span>
               </span>
             )}
-            {etiquetaCruce === "DESVENTAJA" && (
+            {infoCruceGlobal.esDesventaja && infoCruceGlobal.textoCompacto && (
               <span
-                title="Desventaja elemental (x0.75)"
+                title={`Desventaja elemental (${infoCruceGlobal.textoCompacto})`}
                 className="sm:hidden inline-flex items-center gap-0.5 px-1 py-1 bg-amber-950/90 border-2 border-amber-400 text-amber-300 shadow-[2px_2px_0_0_#000] retro text-[6px]"
               >
                 <ChevronsDown className="size-2.5 shrink-0" aria-hidden="true" />
-                <span>x0.75</span>
+                <span>{infoCruceGlobal.textoCompacto}</span>
               </span>
             )}
           </div>
@@ -1256,13 +1290,16 @@ export function PantallaCombate() {
               </span>
             </div>
 
-            {rival.afinidad && TRADUCCION_ELEMENTOS[rival.afinidad] && (
-              <div className="flex items-center gap-1">
-                <span
-                  className={`text-[6px] sm:text-[8px] retro px-1 py-0.5 border border-black shadow-[1px_1px_0_0_#000] ${TRADUCCION_ELEMENTOS[rival.afinidad].clase}`}
-                >
-                  [{TRADUCCION_ELEMENTOS[rival.afinidad].nombre}]
-                </span>
+            {afinidadesRival.length > 0 && (
+              <div className="flex items-center gap-1 flex-wrap">
+                {afinidadesRival.map((el) => (
+                  <span
+                    key={el}
+                    className={`text-[6px] sm:text-[8px] retro px-1 py-0.5 border border-black shadow-[1px_1px_0_0_#000] ${TRADUCCION_ELEMENTOS[el].clase}`}
+                  >
+                    [{TRADUCCION_ELEMENTOS[el].nombre}]
+                  </span>
+                ))}
               </div>
             )}
 
@@ -1417,13 +1454,18 @@ export function PantallaCombate() {
                 </span>
               </div>
 
-              {aliado.afinidad && TRADUCCION_ELEMENTOS[aliado.afinidad] && (
-                <div className="flex items-center justify-between gap-1">
-                  <span
-                    className={`text-[6px] sm:text-[8px] retro px-1 py-0.5 border border-black shadow-[1px_1px_0_0_#000] ${TRADUCCION_ELEMENTOS[aliado.afinidad].clase}`}
-                  >
-                    [{TRADUCCION_ELEMENTOS[aliado.afinidad].nombre}]
-                  </span>
+              {afinidadesAliado.length > 0 && (
+                <div className="flex items-center justify-between gap-1 flex-wrap">
+                  <div className="flex items-center gap-1 flex-wrap">
+                    {afinidadesAliado.map((el) => (
+                      <span
+                        key={el}
+                        className={`text-[6px] sm:text-[8px] retro px-1 py-0.5 border border-black shadow-[1px_1px_0_0_#000] ${TRADUCCION_ELEMENTOS[el].clase}`}
+                      >
+                        [{TRADUCCION_ELEMENTOS[el].nombre}]
+                      </span>
+                    ))}
+                  </div>
                   {insigniaLista && (
                     <span className="sm:hidden text-[5.5px] retro px-1 py-0.5 bg-amber-400 text-black border border-black font-bold anim-pulso-resonancia">
                       INSIGNIA
@@ -1848,8 +1890,17 @@ export function PantallaCombate() {
                 const estaBloqueado = bloqueado;
                 const nombreMov = mov?.nombre ?? (esInsignia ? "Movimiento Insignia" : `Movimiento ${slot}`);
                 const poder = mov?.poder ?? 10;
-                const etiquetaEfectividad = (encuentro?.efectividadAliadaSobreRival?.etiqueta as keyof typeof ETIQUETA_EFECTIVIDAD) || "NEUTRAL";
-                const textoChip = ETIQUETA_EFECTIVIDAD[etiquetaEfectividad];
+                const elementoMov = mov?.elemento ?? aliado.afinidad;
+                const infoElementoMov =
+                  elementoMov && elementoMov in TRADUCCION_ELEMENTOS
+                    ? TRADUCCION_ELEMENTOS[elementoMov]
+                    : null;
+                const efectividadMov = mov?.efectividadContraRival
+                  ? describirEfectividadMultiplicador(
+                      mov.efectividadContraRival.multiplicador,
+                      mov.efectividadContraRival.etiqueta,
+                    )
+                  : infoCruceGlobal;
                 const badgeEfecto = resolverBadgeEfectoMovimiento(mov?.efecto, mov?.estadoAplicado);
                 const coreografiaCarta = clasificarCoreografiaMovimiento(mov, esInsignia);
                 const etiquetaCoreografia =
@@ -1906,16 +1957,27 @@ export function PantallaCombate() {
                       ) : (
                         <>
                           <div className="flex items-center gap-1 min-w-0 flex-wrap">
-                            {textoChip === "¡EFICAZ!" && (
-                              <span className="text-[6px] sm:text-[7px] retro px-1 py-0.5 border border-emerald-500 text-emerald-300 bg-emerald-500/10 flex items-center gap-0.5 shadow-[1px_1px_0_0_#000]">
-                                <ChevronsUp className="size-2 shrink-0" aria-hidden="true" />
-                                {textoChip}
+                            {infoElementoMov && (
+                              <span
+                                className={`text-[5.5px] sm:text-[6.5px] retro px-1 py-0.5 border border-black shadow-[1px_1px_0_0_#000] ${infoElementoMov.clase}`}
+                              >
+                                {infoElementoMov.nombre}
                               </span>
                             )}
-                            {textoChip === "RESISTIDO" && (
-                              <span className="text-[6px] sm:text-[7px] retro px-1 py-0.5 border border-stone-500 text-stone-300 bg-stone-500/10 flex items-center gap-0.5 shadow-[1px_1px_0_0_#000]">
+                            {efectividadMov.esVentaja && efectividadMov.textoChip && (
+                              <span
+                                className={`text-[6px] sm:text-[7px] retro px-1 py-0.5 border flex items-center gap-0.5 shadow-[1px_1px_0_0_#000] ${efectividadMov.claseChip}`}
+                              >
+                                <ChevronsUp className="size-2 shrink-0" aria-hidden="true" />
+                                {efectividadMov.textoChip}
+                              </span>
+                            )}
+                            {efectividadMov.esDesventaja && efectividadMov.textoChip && (
+                              <span
+                                className={`text-[6px] sm:text-[7px] retro px-1 py-0.5 border flex items-center gap-0.5 shadow-[1px_1px_0_0_#000] ${efectividadMov.claseChip}`}
+                              >
                                 <ChevronsDown className="size-2 shrink-0" aria-hidden="true" />
-                                {textoChip}
+                                {efectividadMov.textoChip}
                               </span>
                             )}
                             {badgeEfecto && (

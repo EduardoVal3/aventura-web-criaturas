@@ -63,6 +63,7 @@ export {
 import {
   TRADUCCION_TIPOS_ESPECIE,
   TRADUCCION_ELEMENTOS,
+  obtenerAfinidadesCriatura,
   calcularArquetipoCriatura,
   calcularPresupuestoCriatura,
   resolverRarezaEspecie,
@@ -505,15 +506,20 @@ export function PantallaCatalogo() {
                           <span className="inline-flex items-center px-1.5 py-0.5 retro text-[8px] font-semibold uppercase bg-secondary text-secondary-foreground border border-black shadow-[1px_1px_0_0_#000] rounded-none">
                             {tipoEspanol}
                           </span>
-                          {especie.elemento && TRADUCCION_ELEMENTOS[especie.elemento] && (
+                          {obtenerAfinidadesCriatura(
+                            especie.elemento,
+                            especie.elementoSecundario,
+                            especie.afinidades,
+                          ).map((el) => (
                             <span
+                              key={el}
                               className={`inline-flex items-center px-1.5 py-0.5 retro text-[8px] font-semibold uppercase border border-black shadow-[1px_1px_0_0_#000] rounded-none ${
-                                TRADUCCION_ELEMENTOS[especie.elemento].clase
+                                TRADUCCION_ELEMENTOS[el].clase
                               }`}
                             >
-                              {TRADUCCION_ELEMENTOS[especie.elemento].nombre}
+                              {TRADUCCION_ELEMENTOS[el].nombre}
                             </span>
-                          )}
+                          ))}
                           <span className="inline-flex items-center gap-1 px-1.5 py-0.5 retro text-[8px] border border-black shadow-[1px_1px_0_0_#000] bg-background text-muted-foreground rounded-none">
                             {renderIconoArquetipo(arquetipo)}
                             <span>{arquetipo}</span>
@@ -671,15 +677,20 @@ export function PantallaCatalogo() {
                   <span className="inline-flex items-center px-1.5 py-0.5 retro text-[8px] uppercase font-semibold bg-secondary text-secondary-foreground border border-black shadow-[1px_1px_0_0_#000] rounded-none">
                     {TRADUCCION_TIPOS_ESPECIE[especieSeleccionada.tipo.toLowerCase()] || especieSeleccionada.tipo}
                   </span>
-                  {especieSeleccionada.elemento && TRADUCCION_ELEMENTOS[especieSeleccionada.elemento] && (
+                  {obtenerAfinidadesCriatura(
+                    especieSeleccionada.elemento,
+                    especieSeleccionada.elementoSecundario,
+                    especieSeleccionada.afinidades,
+                  ).map((el) => (
                     <span
+                      key={el}
                       className={`inline-flex items-center px-1.5 py-0.5 retro text-[8px] uppercase font-semibold border border-black shadow-[1px_1px_0_0_#000] rounded-none ${
-                        TRADUCCION_ELEMENTOS[especieSeleccionada.elemento].clase
+                        TRADUCCION_ELEMENTOS[el].clase
                       }`}
                     >
-                      {TRADUCCION_ELEMENTOS[especieSeleccionada.elemento].nombre}
+                      {TRADUCCION_ELEMENTOS[el].nombre}
                     </span>
-                  )}
+                  ))}
                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 retro text-[8px] border border-black shadow-[1px_1px_0_0_#000] bg-background text-muted-foreground rounded-none">
                     {renderIconoArquetipo(calcularArquetipoCriatura(especieSeleccionada))}
                     <span>{calcularArquetipoCriatura(especieSeleccionada)}</span>
@@ -796,6 +807,13 @@ export function PantallaCatalogo() {
                               <span className="retro text-[8px] sm:text-[9px] font-bold text-foreground break-words">
                                 {mov.nombre}
                               </span>
+                              {mov.elemento && TRADUCCION_ELEMENTOS[mov.elemento] && (
+                                <span
+                                  className={`retro text-[6.5px] sm:text-[7.5px] uppercase px-1 py-0.5 border border-black shadow-[1px_1px_0_0_#000] ${TRADUCCION_ELEMENTOS[mov.elemento].clase}`}
+                                >
+                                  {TRADUCCION_ELEMENTOS[mov.elemento].nombre}
+                                </span>
+                              )}
                               {mov.efecto && (
                                 <span className="retro text-[7px] sm:text-[8px] uppercase px-1 py-0.5 border border-primary/60 bg-primary/20 text-primary">
                                   {resolverBadgeEfectoMovimiento(mov.efecto)?.nombre ?? mov.efecto}

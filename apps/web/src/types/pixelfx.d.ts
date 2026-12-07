@@ -34,6 +34,33 @@ declare module "*/vendor/pixelfx/core/index.js" {
     light(x: number, y: number, c: number, k?: number): void;
     glow(x: number, y: number, r: number, c: number, k?: number): void;
     glowLine(x0: number, y0: number, x1: number, y1: number, r: number, c: number, k?: number): void;
+    circle(
+      cx: number,
+      cy: number,
+      r: number,
+      c: number | ((d: number, ang: number) => number),
+      a?: number | ((d: number, ang: number) => number),
+    ): void;
+    ellipse(
+      cx: number,
+      cy: number,
+      rx: number,
+      ry: number,
+      c: number | ((d: number, ang: number) => number),
+      a?: number | ((d: number, ang: number) => number),
+    ): void;
+    poly(
+      pts: ReadonlyArray<readonly [number, number]>,
+      c: number | ((x: number, y: number) => number),
+      a?: number | ((x: number, y: number) => number),
+    ): void;
+    sprite(
+      rows: ReadonlyArray<string>,
+      pal: Record<string, string | number>,
+      x: number,
+      y: number,
+      opts?: { scale?: number; a?: number; flip?: boolean; flipY?: boolean; tint?: number },
+    ): void;
     fade: number;
     lightK: number;
   }
@@ -118,6 +145,130 @@ declare module "*/vendor/pixelfx/core/index.js" {
   export function noise2(x: number, y: number, seed?: number): number;
   export function clamp(x: number, a?: number, b?: number): number;
   export function mix(a: number, b: number, t: number): number;
+  export const WHITE: number;
+  export function fit(r: ReadonlyArray<string | number>, n: number): number[];
+  export function sparkle(
+    p: PixelFxPainter,
+    x: number,
+    y: number,
+    arm: number,
+    c: number,
+    tip?: number,
+    k?: number,
+  ): void;
+  export function flare(
+    p: PixelFxPainter,
+    x: number,
+    y: number,
+    L: number,
+    k: number,
+    ramp: ReadonlyArray<string | number>,
+  ): void;
+  export function band(
+    p: PixelFxPainter,
+    cx: number,
+    cy: number,
+    r: number,
+    sy: number,
+    th: number,
+    k: number,
+    ramp: ReadonlyArray<string | number>,
+    keep?: (ang: number) => boolean,
+    hot?: boolean,
+  ): void;
+  export function crystal(
+    p: PixelFxPainter,
+    x: number,
+    base: number,
+    h: number,
+    w: number,
+    lean: number,
+    ramp: ReadonlyArray<string | number>,
+    opts?: { a?: number; white?: boolean; glint?: number },
+  ): void;
+}
+
+declare module "*/vendor/pixelfx/fx/arcane/_lib.js" {
+  import type { PixelFxPainter } from "*/vendor/pixelfx/core/index.js";
+  export function floorRing(
+    p: PixelFxPainter,
+    cx: number,
+    cy: number,
+    r: number,
+    sy: number,
+    c: number | ((ang: number) => number),
+    a?: number | ((ang: number) => number),
+    keep?: ((ang: number) => boolean) | null,
+  ): void;
+  export function glyph(
+    p: PixelFxPainter,
+    i: number,
+    x: number,
+    y: number,
+    c: number,
+    a?: number,
+    under?: number,
+  ): void;
+  export function sigil(
+    p: PixelFxPainter,
+    i: number,
+    x: number,
+    y: number,
+    c: number,
+    a?: number,
+    edge?: number,
+  ): void;
+  export function mote(
+    p: PixelFxPainter,
+    x: number,
+    y: number,
+    vx: number,
+    vy: number,
+    c: number,
+    size?: number,
+    k?: number,
+    glow?: number,
+  ): void;
+}
+
+declare module "*/vendor/pixelfx/fx/nature/_lib.js" {
+  import type { PixelFxPainter } from "*/vendor/pixelfx/core/index.js";
+  export function drawLeaf(
+    p: PixelFxPainter,
+    x: number,
+    y: number,
+    len: number,
+    wid: number,
+    ang: number,
+    fl: number,
+    pal: ReadonlyArray<number>,
+    alpha?: number,
+  ): void;
+  export function bubble(
+    p: PixelFxPainter,
+    x: number,
+    y: number,
+    r: number,
+    c1: number,
+    c2: number,
+    fill: number,
+    a?: number,
+    dome?: boolean,
+  ): void;
+}
+
+declare module "*/vendor/pixelfx/fx/ice/ice-crystal.js" {
+  import type { PixelFxOpciones, PixelFxPainter } from "*/vendor/pixelfx/core/index.js";
+  export const meta: { duration: number; options: Record<string, unknown> };
+  export function drawBack(p: PixelFxPainter, t: number, o: PixelFxOpciones): void;
+  export function draw(p: PixelFxPainter, t: number, o: PixelFxOpciones): void;
+}
+
+declare module "*/vendor/pixelfx/fx/water/water-orb.js" {
+  import type { PixelFxOpciones, PixelFxPainter } from "*/vendor/pixelfx/core/index.js";
+  export const meta: { duration: number; options: Record<string, unknown> };
+  export function drawBack(p: PixelFxPainter, t: number, o: PixelFxOpciones): void;
+  export function draw(p: PixelFxPainter, t: number, o: PixelFxOpciones): void;
 }
 
 declare module "@/vendor/pixelfx/fx/*" {

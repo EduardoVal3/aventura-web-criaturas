@@ -192,17 +192,17 @@ function calcularGeometriaInterna(
   const ancho = Math.max(240, dimensiones?.anchoArena ?? 960);
   const alto = Math.max(160, dimensiones?.altoArena ?? 420);
   const esCompacta = ancho < 640;
-  // Resolución interna retro fiel a pixelfx (360px escritorio / 240px móvil)
-  const w = esCompacta ? 240 : 360;
-  const h = Math.max(120, Math.min(360, Math.round((w * alto) / ancho)));
+  // Resolución interna pixel-art refinada (480px escritorio / 320px móvil) para trazos finos de 1 px (lava, rayos, reflejos)
+  const w = esCompacta ? 320 : 480;
+  const h = Math.max(150, Math.min(420, Math.round((w * alto) / ancho)));
 
   const aX = dimensiones ? (posAliado.xPx / ancho) * w : (posAliado.xPct / 100) * w;
   const aY = dimensiones ? (posAliado.yPx / alto) * h : (posAliado.yPct / 100) * h;
   const rX = dimensiones ? (posRival.xPx / ancho) * w : (posRival.xPct / 100) * w;
   const rY = dimensiones ? (posRival.yPx / alto) * h : (posRival.yPct / 100) * h;
 
-  const alturaSpriteAliado = esCompacta ? 22 : 30;
-  const alturaSpriteRival = esCompacta ? 18 : 24;
+  const alturaSpriteAliado = esCompacta ? 29 : 40;
+  const alturaSpriteRival = esCompacta ? 24 : 32;
   const calibracion = obtenerCalibracionArena(zonaId);
 
   return {

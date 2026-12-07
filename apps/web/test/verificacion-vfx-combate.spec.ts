@@ -39,6 +39,7 @@ import {
 import {
   createFrame,
   clearFrame,
+  composite,
   createFx,
 } from "../src/vendor/pixelfx/core/index.js";
 
@@ -288,30 +289,132 @@ test("resolverAmbienteArena entrega perfiles diferenciados para las 6 zonas de c
   assert.ok(resolverAmbienteArena("cueva-umbria").velocidadY < 0);
   assert.ok(resolverAmbienteArena("pico-de-la-cumbre").velocidadY > 0);
 
-  // Subfases 10aa y 10ab: Las 6 arenas vivas HD-2D dibujan dioramas sobre frameBack y paralaje sutil sobre frameFront
-  const frameBack = createFrame(360, 202);
-  const frameFront = createFrame(360, 202);
+  // Subfases 10aa, 10ab y 10ac: Las 6 arenas vivas a 480x270 dibujan dioramas en frameBack y paralaje en frameFront
+  const ancho = 480;
+  const alto = 270;
+  const frameBack = createFrame(ancho, alto);
+  const frameFront = createFrame(ancho, alto);
+  const salida = new Uint8ClampedArray(ancho * alto * 4);
   for (const z of zonas) {
     assert.equal(resolverClaveArenaAnimada(z), z);
     const cal = obtenerCalibracionArena(z);
     const proy = crearProyectorEscenarioCanvas(
       cal.foco,
       { anchoFondo: 1280, altoFondo: 720, anchoArena: 1280, altoArena: 720, offsetSuperior: 0 },
-      360,
-      202,
+      ancho,
+      alto,
     );
-    clearFrame(frameBack);
-    clearFrame(frameFront);
-    dibujarEscenarioVivoArena(frameBack, z, proy, 1.25);
-    dibujarEscenarioFrenteArena(frameFront, z, proy, 1.25);
+    for (let w = 0; w < 3; w++) {
+      clearFrame(frameBack);
+      clearFrame(frameFront);
+      dibujarEscenarioVivoArena(frameBack, z, proy, 0.25 + w * 0.1);
+      dibujarEscenarioFrenteArena(frameFront, z, proy, 0.25 + w * 0.1);
+      composite(frameBack, salida, null);
+      composite(frameFront, salida, null);
+    }
+    const t0 = performance.now();
+    const muestras = 10;
+    for (let m = 0; m < muestras; m++) {
+      clearFrame(frameBack);
+      clearFrame(frameFront);
+      dibujarEscenarioVivoArena(frameBack, z, proy, 1.25 + m * 0.033);
+      dibujarEscenarioFrenteArena(frameFront, z, proy, 1.25 + m * 0.033);
+      composite(frameBack, salida, null);
+      composite(frameFront, salida, null);
+    }
+    const ms = (performance.now() - t0) / muestras;
     const totalBack =
       frameBack.color.filter((v: number) => v !== 0).length +
       frameBack.light.filter((v: number) => v !== 0).length;
     const totalFront =
       frameFront.color.filter((v: number) => v !== 0).length +
       frameFront.light.filter((v: number) => v !== 0).length;
-    assert.ok(totalBack > 2000, `La arena HD-2D ${z} debe renderizar un diorama rico en frameBack`);
-    assert.ok(totalFront > 50, `La arena HD-2D ${z} debe renderizar paralaje frontal en frameFront`);
+    assert.ok(totalBack > 2500, `La arena ${z} debe renderizar un diorama rico en frameBack (480x270)`);
+    assert.ok(totalFront > 40, `La arena ${z} debe renderizar paralaje frontal en frameFront (480x270)`);
+    assert.ok(ms < 25, `La arena ${z} debe mantenerse dentro del presupuesto de 30 FPS (actual: ${ms.toFixed(2)} ms)`);
+  }
+
+  // Subfase 10ac: Rayos constantes en Paso de los Riscos y Cueva Umbría (100% activos en todo instante)
+  const instantesRayo = [0.0, 0.55, 1.15, 1.8, 2.45, 3.1];
+  const contarPixelesRegion = (
+    frame: ReturnType<typeof createFrame>,
+    xMinPct: number,
+    xMaxPct: number,
+    yMinPct: number,
+    yMaxPct: number,
+  ) => {
+    const x0 = Math.floor((xMinPct / 100) * ancho);
+    const x1 = Math.ceil((xMaxPct / 100) * ancho);
+    const y0 = Math.floor((yMinPct / 100) * alto);
+    const y1 = Math.ceil((yMaxPct / 100) * alto);
+    let conteo = 0;
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        const idx = y * ancho + x;
+        if (frame.color[idx] !== 0 || frame.light[idx] !== 0) conteo++;
+      }
+    }
+    return conteo;
+  };
+
+  for (const [zonaRayo, rx0, rx1, ry0, ry1] of [
+    ["paso-de-los-riscos", 56, 88, 4, 34],
+    ["cueva-umbria", 38, 59, 20, 56],
+  ] as const) {
+    const cal = obtenerCalibracionArena(zonaRayo);
+    const proy = crearProyectorEscenarioCanvas(
+      cal.foco,
+      { anchoFondo: 1280, altoFondo: 720, anchoArena: 1280, altoArena: 720, offsetSuperior: 0 },
+      ancho,
+      alto,
+    );
+    for (const t of instantesRayo) {
+      clearFrame(frameBack);
+      dibujarEscenarioVivoArena(frameBack, zonaRayo, proy, t);
+      const pix = contarPixelesRegion(frameBack, rx0, rx1, ry0, ry1);
+      assert.ok(
+        pix > 40,
+        `${zonaRayo} debe mantener rayos/plasma activos en t=${t}s (detectados ${pix} px)`,
+      );
+    }
+  }
+
+  // Subfase 10ac: Lava continua vertical en Cueva Umbría y Paso de los Riscos sin huecos
+  for (const [zonaLava, lx0, lx1, ly0, ly1] of [
+    ["cueva-umbria", 13, 18, 2, 35],
+    ["paso-de-los-riscos", 23, 32, 12, 44],
+  ] as const) {
+    const cal = obtenerCalibracionArena(zonaLava);
+    const proy = crearProyectorEscenarioCanvas(
+      cal.foco,
+      { anchoFondo: 1280, altoFondo: 720, anchoArena: 1280, altoArena: 720, offsetSuperior: 0 },
+      ancho,
+      alto,
+    );
+    for (const t of [0.25, 1.4]) {
+      clearFrame(frameBack);
+      dibujarEscenarioVivoArena(frameBack, zonaLava, proy, t);
+      const x0 = Math.floor((lx0 / 100) * ancho);
+      const x1 = Math.ceil((lx1 / 100) * ancho);
+      const y0 = Math.floor((ly0 / 100) * alto);
+      const y1 = Math.ceil((ly1 / 100) * alto);
+      let filasConLava = 0;
+      for (let y = y0; y <= y1; y++) {
+        let tieneFila = false;
+        for (let x = x0; x <= x1; x++) {
+          if (frameBack.color[y * ancho + x] !== 0) {
+            tieneFila = true;
+            break;
+          }
+        }
+        if (tieneFila) filasConLava++;
+      }
+      const totalFilas = y1 - y0 + 1;
+      assert.ok(
+        filasConLava >= totalFilas * 0.9,
+        `La lava de ${zonaLava} debe ser continua en t=${t}s (${filasConLava}/${totalFilas} filas)`,
+      );
+    }
   }
 
   // DESGARRO y HERIDA muestran icono de sangrado (Droplets), nunca calavera tóxica

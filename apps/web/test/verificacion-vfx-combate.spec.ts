@@ -5,17 +5,28 @@ import path from "node:path";
 import {
   resolverVfxAtaque,
   resolverVfxEstado,
+  resolverVfxPulsoDot,
   resolverVfxCuracion,
   resolverVfxCaptura,
   resolverAmbienteArena,
   PALETAS_ELEMENTALES_VFX,
 } from "../src/lib/vfx-combate.ts";
 import {
+  EFECTO_ATURDIMIENTO_ESTRELLAS,
+  EFECTO_CEGUERA_BRUMA,
+  EFECTO_ENREDO_ATADURA,
   EFECTO_ESCARCHA_AURA,
+  EFECTO_MALDICION_SOMBRA,
+  EFECTO_MIEDO_AURA,
   EFECTO_PARALISIS_ESTATICA,
   EFECTO_QUEMADURA_BRASAS,
+  EFECTO_SANGRADO_CORTE,
+  EFECTO_VENENO_BURBUJAS,
 } from "../src/lib/vfx-estados-pixel.ts";
-import { resolverBadgeEfectoMovimiento } from "../src/lib/combate-tactico.ts";
+import {
+  describirEstado,
+  resolverBadgeEfectoMovimiento,
+} from "../src/lib/combate-tactico.ts";
 import {
   createFrame,
   clearFrame,
@@ -107,6 +118,41 @@ test("resolverVfxAtaque cubre las 8 afinidades elementales y distingue M1 melé 
   assert.equal(regen.sobreLanzador, true);
   assert.equal(regen.impacto.clave, "healing-bloom");
 
+  // Quimera Tricéfala: Zarpazo de León (DESGARRO) -> golpe melé carmesí sin proyectil ni ácido
+  const zarpazoLeon = resolverVfxAtaque({
+    nombre: "Zarpazo de León",
+    elemento: "fisico",
+    efecto: "DESGARRO",
+    tipoAccion: "Ataque melé",
+    slot: 3,
+  });
+  assert.equal(zarpazoLeon.proyectil, null);
+  assert.equal(zarpazoLeon.impacto.clave, "claw-swipe");
+
+  // Gólem de Granito: Terremoto Arcano (SISMICO) -> sismo real quake + smite sin orbe
+  const terremotoArcano = resolverVfxAtaque({
+    nombre: "Terremoto Arcano",
+    elemento: "luz",
+    efecto: "SISMICO",
+    tipoAccion: "Ataque a distancia",
+    slot: 4,
+    esInsignia: true,
+  });
+  assert.equal(terremotoArcano.proyectil, null);
+  assert.equal(terremotoArcano.impacto.clave, "quake");
+  assert.equal(terremotoArcano.impactoExtra?.clave, "smite");
+
+  // Yeti: Bramido Polar (MIEDO) -> onda directa sin proyectil lanza de hielo
+  const bramidoPolar = resolverVfxAtaque({
+    nombre: "Bramido Polar",
+    elemento: "hielo",
+    efecto: "MIEDO",
+    tipoAccion: "Estado",
+    slot: 2,
+  });
+  assert.equal(bramidoPolar.proyectil, null);
+  assert.equal(bramidoPolar.impacto.clave, "frost-nova");
+
   // Golpe devastador x2.25 en movimiento regular añade crit-hit automático
   const descargaDevastadora = resolverVfxAtaque({
     nombre: "Descarga Eléctrica",
@@ -122,12 +168,18 @@ test("resolverVfxAtaque cubre las 8 afinidades elementales y distingue M1 melé 
   assert.equal(descargaDevastadora.intensidadClimax, "ALTA");
 });
 
-test("resolverVfxEstado, curacion y captura cubren los 6 estados alterados y las 3 fases de talisman", () => {
+test("resolverVfxEstado, curacion y captura cubren los 12 estados alterados y las 3 fases de talisman", () => {
   const codigos = [
     "QUEMADURA",
     "VENENO",
+    "SANGRADO",
+    "MALDICION",
     "ESCARCHA",
     "PARALISIS",
+    "ATURDIMIENTO",
+    "ENREDO",
+    "MIEDO",
+    "CEGUERA",
     "PETRIFICACION",
     "BASTION",
   ] as const;
@@ -137,41 +189,68 @@ test("resolverVfxEstado, curacion y captura cubren los 6 estados alterados y las
     assert.ok(spec.clave.length > 0);
     assert.ok(spec.velocidad > 0);
     assert.ok(spec.light > 0);
+    const desc = describirEstado({ codigo, nombre: codigo, turnosRestantes: 2 });
+    assert.ok(desc.descripcion.length > 0);
   }
   assert.equal(resolverVfxEstado("QUEMADURA").clave, "quemadura-brasas");
-  assert.equal(resolverVfxEstado("VENENO").clave, "poison-cloud");
+  assert.equal(resolverVfxEstado("VENENO").clave, "veneno-burbujas");
+  assert.equal(resolverVfxEstado("SANGRADO").clave, "sangrado-corte");
+  assert.equal(resolverVfxEstado("MALDICION").clave, "maldicion-sombra");
   assert.equal(resolverVfxEstado("ESCARCHA").clave, "escarcha-aura");
   assert.equal(resolverVfxEstado("PARALISIS").clave, "paralisis-estatica");
+  assert.equal(resolverVfxEstado("ATURDIMIENTO").clave, "aturdimiento-estrellas");
+  assert.equal(resolverVfxEstado("ENREDO").clave, "enredo-atadura");
+  assert.equal(resolverVfxEstado("MIEDO").clave, "miedo-aura");
+  assert.equal(resolverVfxEstado("CEGUERA").clave, "ceguera-bruma");
   assert.equal(resolverVfxEstado("BASTION").clave, "rune-circle");
+  assert.equal(resolverVfxPulsoDot("SANGRADO").clave, "claw-swipe");
+  assert.equal(resolverVfxPulsoDot("MALDICION").clave, "mana-burst");
 
-  // Verificación real de píxeles: los 3 estados propios dibujan back+front y dejan despejado el centro de QUEMADURA
+  // Verificación real de píxeles: los 10 módulos propios dibujan back+front sin tapar el centro
   const frameBack = createFrame(96, 96);
   const frameFront = createFrame(96, 96);
-  for (const mod of [EFECTO_PARALISIS_ESTATICA, EFECTO_QUEMADURA_BRASAS, EFECTO_ESCARCHA_AURA]) {
+  for (const mod of [
+    EFECTO_PARALISIS_ESTATICA,
+    EFECTO_QUEMADURA_BRASAS,
+    EFECTO_ESCARCHA_AURA,
+    EFECTO_VENENO_BURBUJAS,
+    EFECTO_SANGRADO_CORTE,
+    EFECTO_MALDICION_SOMBRA,
+    EFECTO_ATURDIMIENTO_ESTRELLAS,
+    EFECTO_ENREDO_ATADURA,
+    EFECTO_MIEDO_AURA,
+    EFECTO_CEGUERA_BRUMA,
+  ]) {
     const fx = createFx(mod, { x: 48, y: 64, seed: 7 });
     fx.update(0.35);
     clearFrame(frameBack);
     clearFrame(frameFront);
     fx.draw(frameBack, "back");
     fx.draw(frameFront, "front");
-    const pixelesBack = frameBack.color.filter((v: number) => v !== 0).length + frameBack.light.filter((v: number) => v !== 0).length;
-    const pixelesFront = frameFront.color.filter((v: number) => v !== 0).length + frameFront.light.filter((v: number) => v !== 0).length;
+    const pixelesBack =
+      frameBack.color.filter((v: number) => v !== 0).length +
+      frameBack.light.filter((v: number) => v !== 0).length;
+    const pixelesFront =
+      frameFront.color.filter((v: number) => v !== 0).length +
+      frameFront.light.filter((v: number) => v !== 0).length;
     assert.ok(pixelesBack > 0, `El módulo ${mod.meta?.name} debe renderizar capa back`);
     assert.ok(pixelesFront > 0, `El módulo ${mod.meta?.name} debe renderizar capa front`);
   }
 
-  // En QUEMADURA la capa frontal deja el centro del cuerpo (x en [44..52], y en [44..58]) libre de llamas opacas
-  const fxQuema = createFx(EFECTO_QUEMADURA_BRASAS, { x: 48, y: 64, seed: 11 });
-  fxQuema.update(0.5);
-  clearFrame(frameFront);
-  fxQuema.draw(frameFront, "front");
-  let centroTapado = 0;
-  for (let y = 44; y <= 58; y++) {
-    for (let x = 44; x <= 52; x++) {
-      if (frameFront.color[y * 96 + x] !== 0) centroTapado++;
+  // Ni QUEMADURA ni VENENO tapan el centro del sprite en capa front (x en [44..52], y en [44..56])
+  for (const mod of [EFECTO_QUEMADURA_BRASAS, EFECTO_VENENO_BURBUJAS]) {
+    const fx = createFx(mod, { x: 48, y: 64, seed: 11 });
+    fx.update(0.5);
+    clearFrame(frameFront);
+    fx.draw(frameFront, "front");
+    let centroTapado = 0;
+    for (let y = 44; y <= 56; y++) {
+      for (let x = 44; x <= 52; x++) {
+        if (frameFront.color[y * 96 + x] !== 0) centroTapado++;
+      }
     }
+    assert.equal(centroTapado, 0, `${mod.meta?.name} no debe tapar el centro del sprite`);
   }
-  assert.equal(centroTapado, 0, "QUEMADURA no debe tapar el centro del sprite en capa front");
 
   assert.equal(resolverVfxCuracion().clave, "healing-bloom");
   assert.equal(resolverVfxCaptura("sintonizar").clave, "rune-circle");

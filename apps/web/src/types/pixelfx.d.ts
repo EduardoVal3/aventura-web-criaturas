@@ -18,6 +18,13 @@ declare module "*/vendor/pixelfx/core/index.js" {
     px(x: number, y: number, c: number): void;
     dot(x: number, y: number, c: number, a?: number): void;
     blend(x: number, y: number, c: number, a: number): void;
+    disc(
+      cx: number,
+      cy: number,
+      r: number,
+      c: number | ((d: number, ang: number) => number),
+      a: number | ((d: number, ang: number) => number),
+    ): void;
     line(x0: number, y0: number, x1: number, y1: number, c: number, a?: number): void;
     light(x: number, y: number, c: number, k?: number): void;
     glow(x: number, y: number, r: number, c: number, k?: number): void;

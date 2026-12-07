@@ -1,14 +1,24 @@
 import {
+  band,
   bolt,
   clamp,
+  crystal,
+  fit,
+  flare,
   forks,
   hex,
   noise2,
   painterFor,
   rng,
+  sparkle,
+  WHITE,
   type PixelFxFrame,
   type PixelFxPainter,
 } from "../vendor/pixelfx/core/index.js";
+import { floorRing, glyph, mote, sigil } from "../vendor/pixelfx/fx/arcane/_lib.js";
+import { bubble, drawLeaf } from "../vendor/pixelfx/fx/nature/_lib.js";
+import * as fxCristalHielo from "../vendor/pixelfx/fx/ice/ice-crystal.js";
+import * as fxOrbeAgua from "../vendor/pixelfx/fx/water/water-orb.js";
 import { sanitizarSlugZona } from "./assets.ts";
 import type { ProyectorEscenarioCanvas } from "./battlegrounds.ts";
 
@@ -41,9 +51,11 @@ const C = Object.freeze({
   cian: hex("#22d3ee"),
   turquesa: hex("#14d1e8"),
   aguaProfunda: hex("#38bdf8"),
+  aguaOscura: hex("#0e2e5a"),
   esmeraldaClaro: hex("#a7f3d0"),
   esmeralda: hex("#34d399"),
   bosqueVerde: hex("#10b981"),
+  bosqueOscuro: hex("#064e3b"),
   hojaVerde: hex("#4ade80"),
   hojaDorada: hex("#eab308"),
   hojaOtono: hex("#d97706"),
@@ -55,16 +67,54 @@ const C = Object.freeze({
   hieloBlanco: hex("#ecfeff"),
   hieloClaro: hex("#a6ecff"),
   hieloAzul: hex("#62c8f4"),
+  hieloProfundo: hex("#212f6b"),
   nube: hex("#cbd5e1"),
   nubeFria: hex("#bae6fd"),
 });
 
+const RAMPA_HIELO = ["#151a3d", "#212f6b", "#2c58aa", "#3a8bd8", "#62c8f4", "#a6ecff", "#dcfbff", "#ffffff"];
+const RAMPA_HIELO_NUM = fit(RAMPA_HIELO, 8);
+const RAMPA_AGUA = ["#081830", "#0e2e5a", "#14508c", "#1c76bc", "#36a2e0", "#78ccf4", "#c4ecff", "#ffffff"];
+const RAMPA_SOL = ["#4a2c08", "#86520c", "#c48412", "#f0b424", "#ffe066", "#fff6c4", "#ffffff"];
+
+const PAL_HOJA_BOSQUE = [hex("#082414"), hex("#14532d"), hex("#22c55e"), hex("#86efac")];
+const PAL_HOJA_PRADERA = [hex("#451a03"), hex("#92400e"), hex("#eab308"), hex("#fef08a")];
+
+const OPTS_CRISTAL_HIELO_A = Object.freeze({ palette: RAMPA_HIELO, height: 22, seed: 21 });
+const OPTS_CRISTAL_HIELO_B = Object.freeze({ palette: RAMPA_HIELO, height: 18, seed: 47 });
+const OPTS_ORBE_AGUA = Object.freeze({ palette: RAMPA_AGUA, radius: 9, seed: 7 });
+
 // Rampa térmica continua (frío oscuro -> crema incandescente) para lava ultrafina
 const RAMPA_LAVA_FINA = [C.magmaOscuro, C.magma, C.naranja, C.ambar, C.oro, C.crema] as const;
+
+// Sprites pixel-art propios de mariposa animada (alas abiertas y cerradas)
+const MARIPOSA_ABIERTA = [
+  ".#...#.",
+  "#o#.#o#",
+  "#o###o#",
+  ".#.#.#.",
+  "..#.#..",
+];
+const MARIPOSA_CERRADA = [
+  ".#.",
+  "#o#",
+  "#o#",
+  ".#.",
+  ".#.",
+];
 
 function hashDeterminista(indice: number, semilla: number): number {
   const v = Math.sin((indice + 1) * 12.9898 + semilla * 78.233) * 43758.5453;
   return v - Math.floor(v);
+}
+
+/**
+ * Ejecuta una rutina local de pixelfx centrada en (x, y) y restablece el pintor al espacio de escena.
+ */
+function conOrigen(p: PixelFxPainter, x: number, y: number, fn: () => void): void {
+  p.place(x, y);
+  fn();
+  p.reset();
 }
 
 /**
@@ -100,31 +150,6 @@ function dibujarTrazoSuave1Px(
       p.light(x - 1, y, colorLuz, fuerzaLuz * 0.35);
     }
   }
-}
-
-/**
- * Dibuja un destello en estrella de 4 puntas pixel-art con halo suave.
- */
-function dibujarEstrellaDestello(
-  p: PixelFxPainter,
-  x: number,
-  y: number,
-  colorNucleo: number,
-  colorPuntas: number,
-  intensidad: number,
-  radioMax = 3,
-): void {
-  if (intensidad < 0.14) return;
-  p.blend(x, y, colorNucleo, Math.min(1, intensidad));
-  const largo = Math.max(1, Math.round(radioMax * intensidad));
-  for (let d = 1; d <= largo; d++) {
-    const a = intensidad * (1 - d / (largo + 1.2));
-    p.blend(x - d, y, colorPuntas, a);
-    p.blend(x + d, y, colorPuntas, a);
-    p.blend(x, y - d, colorPuntas, a);
-    p.blend(x, y + d, colorPuntas, a);
-  }
-  p.glow(x, y, 4.5, colorPuntas, 0.32 * intensidad);
 }
 
 /**
@@ -164,8 +189,8 @@ function dibujarHazCatedralicio(
       const perfil = 1 - lat * lat;
       const a = opFila * perfil * perfil;
       p.blend(x, y, color, a);
-      if (lat < 0.38) {
-        p.light(x, y, color, a * 0.45);
+      if (lat < 0.42) {
+        p.light(x, y, color, a * 0.5);
       }
     }
   }
@@ -426,7 +451,7 @@ function dibujarCintaBrisa(
 }
 
 /**
- * Dibuja un pulso de energía fino de 1 px recorriendo una arista (monolito o cristal) y coronando en la punta.
+ * Dibuja un pulso de energía fino recorriendo una arista y coronando con sparkle() de pixelfx.
  */
 function dibujarDestelloAristaCristal(
   p: PixelFxPainter,
@@ -449,10 +474,105 @@ function dibujarDestelloAristaCristal(
     p.blend(x, y, s === 0 ? C.blanco : colorNucleo, 0.5 + 0.45 * f);
     p.light(x, y, colorHalo, 0.35 * f);
   }
-  if (conEstrellaPunta && prog > 0.8) {
-    const fuerza = Math.sin(((prog - 0.8) / 0.2) * Math.PI);
-    dibujarEstrellaDestello(p, p1.x, p1.y, C.blanco, colorNucleo, fuerza * 0.85, 3);
+  if (conEstrellaPunta && prog > 0.78) {
+    const fuerza = Math.sin(((prog - 0.78) / 0.22) * Math.PI);
+    sparkle(p, p1.x, p1.y, Math.max(1, Math.round(3 * fuerza)), colorNucleo, colorHalo, 0.48 * fuerza);
   }
+}
+
+/**
+ * Dibuja un sello rúnico rotatorio en perspectiva sobre el suelo o agua usando floorRing() y glyph() de pixelfx.
+ */
+function dibujarSelloRunicoPiso(
+  p: PixelFxPainter,
+  cx: number,
+  cy: number,
+  radio: number,
+  sy: number,
+  t: number,
+  colorAro: number,
+  colorAroOscuro: number,
+  colorRuna: number,
+  colorLuz: number,
+  numRunas = 6,
+): void {
+  const pulso = 0.72 + 0.28 * Math.sin(t * 2.2);
+  p.glow(cx, cy, radio * 1.2, colorLuz, 0.22 * pulso);
+  floorRing(p, cx, cy, radio, sy, (g) => (Math.sin(g) < 0 ? colorAroOscuro : colorAro), 0.72);
+  floorRing(p, cx, cy, radio * 0.62, sy, colorAroOscuro, 0.55);
+
+  const giro = t * 0.55;
+  for (let k = 0; k < numRunas; k++) {
+    const ang = giro + (k * TAU) / numRunas;
+    const rx = cx + Math.cos(ang) * radio * 0.82;
+    const ry = cy + Math.sin(ang) * radio * 0.82 * sy;
+    const frente = Math.sin(ang) >= 0;
+    const brillo = 0.55 + 0.45 * Math.sin(t * 3.1 + k * 1.3);
+    glyph(p, k % 8, rx, ry, brillo > 0.82 ? C.blanco : colorRuna, frente ? 0.88 : 0.48, colorAroOscuro);
+    if (frente && brillo > 0.72) {
+      p.glow(rx, ry - 2, 5, colorLuz, 0.26 * brillo);
+    }
+  }
+
+  // Dos chispas girando sobre el anillo exterior
+  for (let s = 0; s < 2; s++) {
+    const ang = t * 1.45 + s * Math.PI;
+    const sx = cx + Math.cos(ang) * radio;
+    const syPx = cy + Math.sin(ang) * radio * sy;
+    sparkle(p, sx, syPx, 2, colorRuna, colorLuz, 0.42);
+  }
+}
+
+/**
+ * Dibuja un copo de nieve hexagonal de 6 brazos simétricos con ramificaciones en 60 grados.
+ */
+function dibujarCopoHexagonal(
+  p: PixelFxPainter,
+  x: number,
+  y: number,
+  largo: number,
+  giro: number,
+  opacidad: number,
+): void {
+  if (largo < 1.2 || opacidad <= 0.08) return;
+  for (let i = 0; i < 6; i++) {
+    const a = giro + (i * TAU) / 6;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    for (let d = 0.5; d <= largo; d += 0.65) {
+      p.blend(x + ca * d, y + sa * d, d < largo * 0.48 ? C.blanco : C.hieloClaro, opacidad);
+    }
+    if (largo >= 2.8) {
+      const bx = x + ca * largo * 0.58;
+      const by = y + sa * largo * 0.58;
+      for (const s of [-1, 1]) {
+        const ba = a + s * 0.92;
+        p.blend(bx + Math.cos(ba) * largo * 0.34, by + Math.sin(ba) * largo * 0.34, C.hieloClaro, opacidad * 0.9);
+      }
+    }
+  }
+  p.blend(x, y, C.blanco, opacidad);
+  p.glow(x, y, largo * 2.1, C.hieloClaro, 0.26 * opacidad);
+}
+
+/**
+ * Dibuja una mariposa pixel-art animada con dos fases de aleteo y aura suave.
+ */
+function dibujarMariposaPixel(
+  p: PixelFxPainter,
+  x: number,
+  y: number,
+  faseAla: number,
+  colorAla: number,
+  colorBorde: number,
+  colorLuz: number,
+): void {
+  const abierta = Math.sin(faseAla) > 0;
+  const sprite = abierta ? MARIPOSA_ABIERTA : MARIPOSA_CERRADA;
+  const ox = Math.round(x) - (abierta ? 3 : 1);
+  const oy = Math.round(y) - 2;
+  p.sprite(sprite, { "#": colorBorde, o: colorAla }, ox, oy, { a: 0.95 });
+  p.glow(x, y, 6, colorLuz, 0.3);
 }
 
 /**
@@ -553,7 +673,7 @@ export function resolverClaveArenaAnimada(zonaId?: string | null): ClaveArenaAni
 }
 
 // ---------------------------------------------------------------------------
-// 1. PRADERAS DEL AMANECER: haces solares suaves, bruma, monolitos rúnicos y brisa
+// 1. PRADERAS DEL AMANECER: flare solar, red de línea ley, mariposas y hojas 3D
 // ---------------------------------------------------------------------------
 const MONOLITOS_PRADERAS: ReadonlyArray<{ x: number; yBot: number; yTop: number; fase: number }> = [
   { x: 18.4, yBot: 41.0, yTop: 30.0, fase: 0.0 },
@@ -562,6 +682,12 @@ const MONOLITOS_PRADERAS: ReadonlyArray<{ x: number; yBot: number; yTop: number;
   { x: 76.1, yBot: 82.0, yTop: 78.5, fase: 0.75 },
 ];
 
+function puntoLineaLeyPraderas(proy: ProyectorEscenarioCanvas, u: number): { x: number; y: number } {
+  const xPct = 18.4 + (81.3 - 18.4) * u;
+  const yPct = 31.5 + (23.5 - 31.5) * u + Math.sin(u * Math.PI) * 7.5;
+  return proy.aCanvas(xPct, yPct);
+}
+
 function dibujarPraderasFondo(
   p: PixelFxPainter,
   proy: ProyectorEscenarioCanvas,
@@ -569,102 +695,120 @@ function dibujarPraderasFondo(
 ): void {
   const esc = proy.escala;
 
-  // 1. Sol naciente con 4 haces crepusculares continuos sobre el valle
+  // 1. Sol naciente con destello de 8 rayos flare() y 4 haces crepusculares vívidos
   const sol = proy.aCanvas(54.0, 20.5);
-  const pulsoSol = 0.8 + 0.2 * Math.sin(t * 0.85);
-  p.glow(sol.x, sol.y, 40 * esc, C.ambar, 0.26 * pulsoSol);
-  p.glow(sol.x, sol.y, 16 * esc, C.oroClaro, 0.34 * pulsoSol);
+  const pulsoSol = 0.8 + 0.2 * Math.sin(t * 0.9);
+  p.glow(sol.x, sol.y, 44 * esc, C.ambar, 0.3 * pulsoSol);
+  p.glow(sol.x, sol.y, 18 * esc, C.oroClaro, 0.36 * pulsoSol);
+  flare(p, sol.x, sol.y, (13 + 3.5 * Math.sin(t * 1.4)) * esc, 0.52 * pulsoSol, RAMPA_SOL);
 
   const abanico: ReadonlyArray<[number, number, number]> = [
-    [26, 48, 0.0],
+    [25, 48, 0.0],
     [40, 52, 1.4],
     [65, 48, 2.7],
-    [79, 42, 4.1],
+    [80, 41, 4.1],
   ];
   for (const [tx, ty, fase] of abanico) {
     const dest = proy.aCanvas(tx, ty);
-    const onda = 0.58 + 0.42 * Math.sin(t * 0.7 + fase);
-    dibujarHazCatedralicio(
-      p,
-      sol.x,
-      sol.y,
-      dest.x,
-      dest.y,
-      3.5 * esc,
-      15 * esc,
-      C.oroClaro,
-      0.085 * onda,
-      t,
-      fase,
-    );
+    const onda = 0.62 + 0.38 * Math.sin(t * 0.75 + fase);
+    dibujarHazCatedralicio(p, sol.x, sol.y, dest.x, dest.y, 4 * esc, 17 * esc, C.oroClaro, 0.135 * onda, t, fase);
   }
 
-  // 2. Velos finos de bruma matutina entre las crestas montañosas
+  // 2. Velos finos de bruma matutina y bandada de 5 aves planeando por el cielo dorado
   for (let i = 0; i < 3; i++) {
     const mx = 26 + ((t * (1.8 + i * 0.4) + i * 16) % 44);
     const my = 27.5 + i * 3.2;
     const pt = proy.aCanvas(mx, my);
-    dibujarBandaBrumaOrganica(p, pt.x, pt.y, 24 * esc, 3.6 * esc, C.oroClaro, 0.09, t, i * 2.1);
+    dibujarBandaBrumaOrganica(p, pt.x, pt.y, 24 * esc, 3.6 * esc, C.oroClaro, 0.1, t, i * 2.1);
   }
 
-  // 3. Bandada de 4 aves en silueta planeando por el cielo dorado
   const vueloBase = ((t * 3.6) % 126) - 13;
-  for (let b = 0; b < 4; b++) {
-    const bx = vueloBase - b * 3.5;
+  for (let b = 0; b < 5; b++) {
+    const bx = vueloBase - b * 3.2;
     if (bx < -3 || bx > 103) continue;
-    const by = 10.5 + b * 1.5 + Math.sin(t * 1.4 + b) * 1.0;
+    const by = 9.5 + b * 1.4 + Math.sin(t * 1.4 + b) * 0.9;
     const pt = proy.aCanvas(bx, by);
-    dibujarSiluetaAlada(p, pt.x, pt.y, t * 7.5 + b * 1.3, C.siluetaCalida);
+    dibujarSiluetaAlada(p, pt.x, pt.y, t * 7.8 + b * 1.3, C.siluetaCalida);
   }
 
-  // 4. Flujo vertical continuo de energía rúnica recorriendo los 4 monolitos tallados
+  // 3. Línea ley dorado-esmeralda conectando los monolitos lejanos sobre el horizonte del valle
+  for (let s = 0; s < 36; s++) {
+    const u0 = s / 36;
+    const u1 = (s + 1) / 36;
+    const a = puntoLineaLeyPraderas(proy, u0);
+    const b = puntoLineaLeyPraderas(proy, u1);
+    const onda = 0.5 + 0.5 * Math.sin(u0 * 14 - t * 2.4);
+    dibujarTrazoSuave1Px(p, a.x, a.y, b.x, b.y, C.esmeraldaClaro, 0.16 + 0.16 * onda, C.esmeralda, 0.12 * onda);
+  }
+  for (let k = 0; k < 3; k++) {
+    const u = (t * 0.21 + k * 0.33) % 1;
+    const pt = puntoLineaLeyPraderas(proy, u);
+    const ptPrev = puntoLineaLeyPraderas(proy, Math.max(0, u - 0.02));
+    mote(
+      p,
+      pt.x,
+      pt.y,
+      (pt.x - ptPrev.x) * 28,
+      (pt.y - ptPrev.y) * 28,
+      k % 2 === 0 ? C.esmeraldaClaro : C.oroClaro,
+      0.95,
+      Math.sin(u * Math.PI),
+      0.42,
+    );
+  }
+
+  // 4. Glifos 3x5 flotantes y energía ascendente en los 4 monolitos
   for (let i = 0; i < MONOLITOS_PRADERAS.length; i++) {
     const m = MONOLITOS_PRADERAS[i];
     const pBot = proy.aCanvas(m.x, m.yBot);
     const pTop = proy.aCanvas(m.x, m.yTop);
     const pMid = proy.aCanvas(m.x, (m.yBot + m.yTop) * 0.5);
     const pulso = 0.55 + 0.45 * Math.sin(t * 2.0 + m.fase * TAU);
-    p.glow(pMid.x, pMid.y, 12 * esc, C.esmeraldaClaro, 0.3 * pulso);
-
-    // Glifos de 1 px encendiéndose secuencialmente a lo largo de la piedra
-    for (let g = 0; g < 6; g++) {
-      const f = g / 5;
-      const gy = pBot.y + (pTop.y - pBot.y) * f;
-      const gx = pBot.x + (g % 2 === 0 ? -0.5 : 0.7);
-      const ondaG = 0.5 + 0.5 * Math.sin(t * 3.2 - g * 0.85 + m.fase * TAU);
-      p.blend(gx, gy, ondaG > 0.72 ? C.blanco : C.esmeraldaClaro, 0.42 + 0.52 * ondaG);
-    }
-
+    p.glow(pMid.x, pMid.y, 14 * esc, C.esmeraldaClaro, 0.34 * pulso);
     dibujarDestelloAristaCristal(p, pBot, pTop, t, m.fase, C.esmeraldaClaro, C.esmeralda, i < 3);
+
+    const edadG = (t * 0.3 + m.fase) % 1;
+    const gy = pBot.y + (pTop.y - pBot.y) * (0.2 + edadG * 0.95);
+    const gx = pBot.x + Math.sin(edadG * TAU + i) * 2.5 * esc;
+    const ag = Math.sin(edadG * Math.PI);
+    glyph(p, i * 2, gx, gy, ag > 0.8 ? C.blanco : C.esmeraldaClaro, ag * 0.9, C.bosqueOscuro);
   }
 
-  // 5. Cintas largas de brisa dorada y oleadas sutiles de luz solar sobre los pastizales
+  // 5. Dos mariposas doradas pixel-art sobre los pastizales + hojas 3D y cintas de brisa
+  const mariposas: ReadonlyArray<[number, number, number, number]> = [
+    [14.0, 50.5, 4.5, 0.0],
+    [87.5, 70.5, 3.5, 2.2],
+  ];
+  for (let i = 0; i < mariposas.length; i++) {
+    const [cxPct, cyPct, amp, fase] = mariposas[i];
+    const bx = cxPct + Math.sin(t * 1.1 + fase) * amp;
+    const by = cyPct + Math.sin(t * 2.2 + fase) * 2.2;
+    const pt = proy.aCanvas(bx, by);
+    dibujarMariposaPixel(p, pt.x, pt.y, t * 14 + i * 2.1, C.oroClaro, C.siluetaCalida, C.ambar);
+  }
+
+  for (let i = 0; i < 6; i++) {
+    const u = (t * (0.16 + (i % 3) * 0.03) + hashDeterminista(i, 15)) % 1;
+    const xPct = -4 + u * 108;
+    const yPct = 44 + i * 7 + Math.sin(u * TAU * 1.8 + i) * 3.0;
+    const pt = proy.aCanvas(xPct, yPct);
+    drawLeaf(p, pt.x, pt.y, 4.5 * esc, 1.5 * esc, 0.25 + Math.sin(t * 3 + i) * 0.35, t * 3.8 + i, PAL_HOJA_PRADERA, Math.sin(u * Math.PI) * 0.9);
+  }
+
   for (let i = 0; i < 5; i++) {
     const u = (t * 0.22 + i * 0.2) % 1;
     const xPct = -10 + u * 118;
     const yPct = 44 + i * 4.5 + Math.sin(u * TAU + i) * 1.5;
-    const p0 = proy.aCanvas(xPct, yPct);
-    const p1 = proy.aCanvas(xPct + 14, yPct - 0.8);
-    dibujarCintaBrisa(p, p0, p1, 1.8 * esc, t, i * 1.7, C.oroClaro, Math.sin(u * Math.PI) * 0.34);
-  }
-
-  for (let i = 0; i < 4; i++) {
-    const u = (t * 0.26 + i * 0.25) % 1;
-    const pxPct = 8 + u * 38;
-    const pyPct = 48.5 + i * 2.1;
-    const pt = proy.aCanvas(pxPct, pyPct);
-    const a = Math.sin(u * Math.PI) * 0.28;
-    dibujarTrazoSuave1Px(p, pt.x - 5 * esc, pt.y, pt.x + 5 * esc, pt.y - 0.5, C.oro, a, C.ambar, a * 0.4);
-  }
-
-  // 6. Solo 4 motas sutiles arrastradas por el viento (sin nube de puntos)
-  for (let i = 0; i < 4; i++) {
-    const r1 = hashDeterminista(i, 11);
-    const xPct = (r1 * 100 + t * (5.2 + i * 0.9)) % 100;
-    const yPct = 42 + i * 11 + Math.sin(t * 1.6 + i * 2.1) * 2.4;
-    const pt = proy.aCanvas(xPct, yPct);
-    p.blend(pt.x, pt.y, C.oroClaro, 0.72);
-    p.glow(pt.x, pt.y, 3.5 * esc, C.ambar, 0.22);
+    dibujarCintaBrisa(
+      p,
+      proy.aCanvas(xPct, yPct),
+      proy.aCanvas(xPct + 14, yPct - 0.8),
+      1.8 * esc,
+      t,
+      i * 1.7,
+      C.oroClaro,
+      Math.sin(u * Math.PI) * 0.32,
+    );
   }
 }
 
@@ -674,32 +818,49 @@ function dibujarPraderasFrente(
   t: number,
 ): void {
   const esc = proy.escala;
-  // 2 cintas delicadas de brisa dorada rozando el margen inferior
+  // 3 hojas doradas 3D arrastradas por el viento y 2 cintas de brisa en bordes inferiores
+  for (let i = 0; i < 3; i++) {
+    const u = (t * (0.24 + i * 0.04) + i * 0.34) % 1;
+    const xPct = -5 + u * 110;
+    const yPct = 82 + i * 6 + Math.sin(u * TAU * 2 + i) * 2.5;
+    const pt = proy.aCanvas(xPct, yPct);
+    drawLeaf(p, pt.x, pt.y, 6 * esc, 1.8 * esc, 0.3 + Math.cos(t * 4 + i) * 0.3, t * 4.5 + i, PAL_HOJA_PRADERA, Math.sin(u * Math.PI) * 0.88);
+  }
   for (let i = 0; i < 2; i++) {
     const u = (t * 0.31 + i * 0.48) % 1;
     const xPct = -8 + u * 116;
     const yPct = 84 + i * 9;
-    const p0 = proy.aCanvas(xPct, yPct);
-    const p1 = proy.aCanvas(xPct + 16, yPct - 1.2);
-    dibujarCintaBrisa(p, p0, p1, 2.0 * esc, t, i * 2.8, C.oroClaro, Math.sin(u * Math.PI) * 0.36);
+    dibujarCintaBrisa(
+      p,
+      proy.aCanvas(xPct, yPct),
+      proy.aCanvas(xPct + 16, yPct - 1.2),
+      2.0 * esc,
+      t,
+      i * 2.8,
+      C.oroClaro,
+      Math.sin(u * Math.PI) * 0.34,
+    );
   }
 }
 
 // ---------------------------------------------------------------------------
-// 2. RIBERAS DEL LAGO ESPEJO: flujo real del agua, reflejo lunar y bioluminiscencia
+// 2. RIBERAS DEL LAGO ESPEJO: Orbe de agua en arco, sello lunar y burbujas
 // ---------------------------------------------------------------------------
 const FOCOS_BIOLUM_LAGO: ReadonlyArray<[number, number, number, number, number]> = [
-  [8.5, 68.0, 7.5, 50.0, 0.0],   // Raíces iluminadas del árbol izquierdo
-  [13.5, 42.5, 13.8, 34.5, 0.2], // Musgo colgante izquierdo
-  [18.5, 70.5, 19.2, 60.5, 0.4], // Cañas cian izquierda
-  [68.5, 89.5, 68.2, 79.0, 0.6], // Cañas cian centro-derecha
-  [79.5, 86.0, 81.2, 74.5, 0.8], // Cañas cian derecha
+  [8.5, 68.0, 7.5, 50.0, 0.0],
+  [13.5, 42.5, 13.8, 34.5, 0.2],
+  [18.5, 70.5, 19.2, 60.5, 0.4],
+  [68.5, 89.5, 68.2, 79.0, 0.6],
+  [79.5, 86.0, 81.2, 74.5, 0.8],
 ];
 
-const GOTAS_LAGO: ReadonlyArray<[number, number, number]> = [
-  [43.0, 58.0, 0.0],
-  [58.0, 74.0, 0.36],
-  [42.5, 86.0, 0.71],
+const BURBUJAS_LAGO: ReadonlyArray<[number, number, number, number]> = [
+  [16.0, 71.0, 0.0, 2.2],
+  [19.5, 69.0, 0.42, 1.6],
+  [67.5, 89.0, 0.18, 2.4],
+  [70.8, 86.5, 0.64, 1.8],
+  [78.5, 87.5, 0.31, 2.1],
+  [82.2, 84.0, 0.79, 1.5],
 ];
 
 function estaEnEspejoLagoPct(xPct: number, yPct: number): boolean {
@@ -716,7 +877,7 @@ function dibujarLagoFondo(
 ): void {
   const esc = proy.escala;
 
-  // 1. Halo lunar, 8 estrellas tenues y estrella fugaz ocasional
+  // 1. Halo lunar, 8 estrellas tenues y estrella fugaz
   const luna = proy.aCanvas(50.2, 14.8);
   const pulsoLuna = 0.82 + 0.18 * Math.sin(t * 0.85);
   p.glow(luna.x, luna.y, 24 * esc, C.violetaClaro, 0.28 * pulsoLuna);
@@ -731,7 +892,7 @@ function dibujarLagoFondo(
   }
   dibujarEstrellaFugaz(p, proy, t, 8.0, 1.5, C.violetaClaro);
 
-  // 2. Flujo continuo y rizos horizontales de 1 px sobre el espejo real del lago
+  // 2. Flujo continuo de agua confinado al polígono real del lago
   const yInicioAgua = proy.aCanvas(50, 56).y;
   const yFinAgua = proy.aCanvas(50, 95).y;
   for (let y = Math.round(yInicioAgua); y <= Math.round(yFinAgua); y += 3) {
@@ -740,42 +901,79 @@ function dibujarLagoFondo(
       if (!estaEnEspejoLagoPct(xPct, yPct)) continue;
       const pt = proy.aCanvas(xPct, yPct);
       const onda =
-        Math.sin(pt.x * 0.11 + t * 1.35 + y * 0.24) *
+        Math.sin(pt.x * 0.11 + t * 1.4 + y * 0.24) *
         Math.cos(pt.x * 0.045 - t * 0.85 + y * 0.13);
-      if (onda > 0.36) {
-        const fuerza = (onda - 0.36) / 0.64;
+      if (onda > 0.32) {
+        const fuerza = (onda - 0.32) / 0.68;
         const col = yPct < 69 ? C.lavanda : C.aguaProfunda;
-        p.blend(pt.x, y, col, 0.14 + 0.22 * fuerza);
+        p.blend(pt.x, y, col, 0.18 + 0.26 * fuerza);
       }
     }
   }
 
-  // 3. Reflejo lunar ondulante exacto en (50.2 %, 71.4 %)
+  // 3. Sello lunar rotatorio y reflejo ondulante exacto en (50.2 %, 71.4 %)
+  const centroReflejo = proy.aCanvas(50.2, 71.4);
+  dibujarSelloRunicoPiso(
+    p,
+    centroReflejo.x,
+    centroReflejo.y,
+    16 * esc,
+    0.28,
+    t,
+    C.lavanda,
+    C.morado,
+    C.violetaClaro,
+    C.violeta,
+    6,
+  );
   for (let i = 0; i < 10; i++) {
     const ryPct = 67.2 + i * 0.92;
     const rxPct = 50.2 + Math.sin(t * 2.3 + i * 0.85) * 1.4;
     const pt = proy.aCanvas(rxPct, ryPct);
     const semiancho = Math.max(2, Math.round((4.8 - Math.abs(i - 4.5) * 0.72) * esc));
-    const a = 0.24 + 0.22 * Math.sin(t * 2.6 + i);
+    const a = 0.28 + 0.24 * Math.sin(t * 2.6 + i);
     for (let dx = -semiancho; dx <= semiancho; dx++) {
       const f = 1 - Math.abs(dx) / (semiancho + 1);
       p.blend(pt.x + dx, pt.y, i % 2 === 0 ? C.violetaClaro : C.blanco, a * f);
-      p.light(pt.x + dx, pt.y, C.violetaClaro, a * f * 0.35);
+      p.light(pt.x + dx, pt.y, C.violetaClaro, a * f * 0.4);
     }
   }
 
-  // 4. Anillos concéntricos finos sobre el espejo del lago
-  for (let g = 0; g < GOTAS_LAGO.length; g++) {
-    const [gx, gy, fase] = GOTAS_LAGO[g];
-    const u = (t * 0.34 + fase) % 1;
-    const pt = proy.aCanvas(gx, gy);
-    const rx = (2.2 + u * 13) * esc;
-    const ry = rx * 0.24;
-    const a = (1 - u) * Math.min(1, u * 5) * 0.5;
-    dibujarOndaAgua(p, pt.x, pt.y, rx, ry, g === 1 ? C.violetaClaro : C.cianClaro, a);
+  // 4. Orbe de Agua vivo (fx/water/water-orb.js) levitando bajo el arco del acueducto (41.2 %, 57.5 %)
+  const posOrbe = proy.aCanvas(41.2, 57.5);
+  const tOrbe = t % fxOrbeAgua.meta.duration;
+  conOrigen(p, posOrbe.x, posOrbe.y, () => {
+    fxOrbeAgua.drawBack(p, tOrbe, OPTS_ORBE_AGUA);
+    fxOrbeAgua.draw(p, tOrbe, OPTS_ORBE_AGUA);
+  });
+
+  // 5. Salpicadura luminosa periódica en el lago (58.5 %, 73.5 %) con onda expansiva band()
+  const cicloSalto = (t * 0.26) % 1;
+  const posSalto = proy.aCanvas(58.5, 73.5);
+  if (cicloSalto < 0.35) {
+    const u = cicloSalto / 0.35;
+    const arcX = posSalto.x + (u - 0.5) * 14 * esc;
+    const arcY = posSalto.y - Math.sin(u * Math.PI) * 11 * esc;
+    p.blend(arcX, arcY, C.blanco, 0.95);
+    p.blend(arcX - 1, arcY + 1, C.cianClaro, 0.85);
+    p.glow(arcX, arcY, 6 * esc, C.cian, 0.38);
+  } else if (cicloSalto < 0.72) {
+    const u = (cicloSalto - 0.35) / 0.37;
+    band(
+      p,
+      posSalto.x + 7 * esc,
+      posSalto.y,
+      (2 + u * 16) * esc,
+      0.26,
+      Math.max(1, 2.2 * (1 - u)),
+      (1 - u) * 0.85,
+      RAMPA_AGUA,
+      () => true,
+      u < 0.18,
+    );
   }
 
-  // 5. Bancos orgánicos de bruma arcana púrpura flotando por el acueducto
+  // 6. Bancos orgánicos de bruma arcana púrpura flotando por el acueducto
   for (let i = 0; i < 5; i++) {
     const bx = 24 + ((hashDeterminista(i, 53) * 52 + t * (1.5 + (i % 3) * 0.45)) % 52);
     const by = 48 + hashDeterminista(i, 61) * 13 + Math.sin(t * 0.6 + i) * 0.8;
@@ -787,30 +985,34 @@ function dibujarLagoFondo(
       (20 + (i % 2) * 8) * esc,
       (4.2 + (i % 2) * 1.8) * esc,
       i % 2 === 0 ? C.brumaPurpura : C.violeta,
-      0.15,
+      0.16,
       t,
       i * 1.9,
     );
   }
 
-  // 6. Pulsos bioluminiscentes recorriendo raíces, musgo y cañas cian + 3 fuegos fatuos lentos
+  // 7. Pulsos bioluminiscentes en raíces/cañas + burbujas pixel-art bubble()
   for (let i = 0; i < FOCOS_BIOLUM_LAGO.length; i++) {
     const [x0, y0, x1, y1, fase] = FOCOS_BIOLUM_LAGO[i];
     const p0 = proy.aCanvas(x0, y0);
     const p1 = proy.aCanvas(x1, y1);
     const pulso = 0.55 + 0.45 * Math.sin(t * 2.1 + fase * TAU);
-    p.glow(p0.x, p0.y, 14 * esc, C.turquesa, 0.28 * pulso);
+    p.glow(p0.x, p0.y, 14 * esc, C.turquesa, 0.3 * pulso);
     dibujarDestelloAristaCristal(p, p0, p1, t, fase, C.cianClaro, C.turquesa, i >= 2);
   }
 
-  for (let i = 0; i < 3; i++) {
-    const edad = (t * 0.24 + i * 0.34) % 1;
-    const baseX = i === 0 ? 18 : i === 1 ? 68.5 : 80.5;
-    const pt = proy.aCanvas(baseX + Math.sin(edad * TAU + i) * 2.6, 86 - edad * 24);
-    const a = Math.sin(edad * Math.PI);
-    p.blend(pt.x, pt.y, C.blanco, a);
-    p.blend(pt.x, pt.y + 1, C.cianClaro, a * 0.85);
-    p.glow(pt.x, pt.y, 5 * esc, C.cian, 0.34 * a);
+  for (let i = 0; i < BURBUJAS_LAGO.length; i++) {
+    const [bxPct, byPct, fase, radioBase] = BURBUJAS_LAGO[i];
+    const u = (t * 0.32 + fase) % 1;
+    const pt = proy.aCanvas(bxPct + Math.sin(u * TAU + i) * 1.2, byPct - u * 16);
+    if (u < 0.86) {
+      const a = Math.min(1, u * 5) * 0.92;
+      bubble(p, pt.x, pt.y, radioBase * esc, C.blanco, C.cianClaro, C.turquesa, a, false);
+      p.glow(pt.x, pt.y, 4.5 * esc, C.cian, 0.24 * a);
+    } else {
+      const k = 1 - (u - 0.86) / 0.14;
+      sparkle(p, pt.x, pt.y, 2, C.cianClaro, C.turquesa, 0.45 * k);
+    }
   }
 }
 
@@ -820,21 +1022,25 @@ function dibujarLagoFrente(
   t: number,
 ): void {
   const esc = proy.escala;
-  // Niebla baja orgánica rozando el borde inferior + pulso en puntas de cañas delanteras
   for (let i = 0; i < 2; i++) {
     const mx = (i * 52 + t * 2.2) % 112 - 6;
     const pt = proy.aCanvas(mx, 96.5);
-    dibujarBandaBrumaOrganica(p, pt.x, pt.y, 28 * esc, 4.5 * esc, C.violeta, 0.1, t, i * 3.1);
+    dibujarBandaBrumaOrganica(p, pt.x, pt.y, 28 * esc, 4.5 * esc, C.violeta, 0.11, t, i * 3.1);
+  }
+  for (let i = 0; i < 3; i++) {
+    const u = (t * 0.28 + i * 0.33) % 1;
+    const pt = proy.aCanvas(67 + i * 6 + Math.sin(u * TAU + i) * 1.1, 93 - u * 14);
+    bubble(p, pt.x, pt.y, (1.6 + (i % 2) * 0.6) * esc, C.blanco, C.cianClaro, C.turquesa, Math.sin(u * Math.PI) * 0.88, false);
   }
   const canaDelantera = proy.aCanvas(68.2, 83.0);
   const pCana = 0.5 + 0.5 * Math.sin(t * 2.4);
-  if (pCana > 0.62) {
-    dibujarEstrellaDestello(p, canaDelantera.x, canaDelantera.y, C.blanco, C.cianClaro, (pCana - 0.62) * 2.2, 2);
+  if (pCana > 0.58) {
+    sparkle(p, canaDelantera.x, canaDelantera.y, 2, C.cianClaro, C.turquesa, (pCana - 0.58) * 1.4);
   }
 }
 
 // ---------------------------------------------------------------------------
-// 3. BOSQUE SUSURRANTE: haces catedralicios continuos, altar rúnico y bruma de barranco
+// 3. BOSQUE SUSURRANTE: altar con sigilos 5x7, mariposas y hojas 3D reales
 // ---------------------------------------------------------------------------
 function dibujarBosqueFondo(
   p: PixelFxPainter,
@@ -843,76 +1049,117 @@ function dibujarBosqueFondo(
 ): void {
   const esc = proy.escala;
 
-  // 1. 4 haces catedralicios continuos filtrándose desde el claro superior (cero círculos)
+  // 1. 4 haces catedralicios vívidos desde el claro superior
   const haces: ReadonlyArray<[number, number, number, number, number]> = [
-    [17, 0, 33, 35, 0.0],
-    [23, 0, 44, 47, 1.5],
+    [17, 0, 33, 36, 0.0],
+    [23, 0, 44, 48, 1.5],
     [30, 0, 52, 44, 3.0],
     [37, 0, 55, 34, 4.4],
   ];
   for (const [x0, y0, x1, y1, fase] of haces) {
     const vaiven = Math.sin(t * 0.5 + fase) * 1.8;
-    const pulso = 0.58 + 0.42 * Math.sin(t * 0.85 + fase);
-    const p0 = proy.aCanvas(x0 + vaiven * 0.35, y0);
-    const p1 = proy.aCanvas(x1 + vaiven, y1);
-    dibujarHazCatedralicio(p, p0.x, p0.y, p1.x, p1.y, 3.5 * esc, 13 * esc, C.esmeraldaClaro, 0.095 * pulso, t, fase);
+    const pulso = 0.64 + 0.36 * Math.sin(t * 0.85 + fase);
+    dibujarHazCatedralicio(
+      p,
+      proy.aCanvas(x0 + vaiven * 0.35, y0).x,
+      proy.aCanvas(x0 + vaiven * 0.35, y0).y,
+      proy.aCanvas(x1 + vaiven, y1).x,
+      proy.aCanvas(x1 + vaiven, y1).y,
+      4.0 * esc,
+      15 * esc,
+      C.esmeraldaClaro,
+      0.14 * pulso,
+      t,
+      fase,
+    );
   }
 
-  // 2. Sello rúnico del altar antiguo musgoso (24.8 %, 27.5 %) y filamentos ascendentes
+  // 2. Altar ancestral despierto (24.8 %, 27.5 %): sello rúnico inferior + sigilos 5x7 ascendentes
   const altar = proy.aCanvas(24.8, 27.5);
-  const pulsoAltar = 0.55 + 0.45 * Math.sin(t * 1.7);
-  p.glow(altar.x, altar.y, 16 * esc, C.esmeralda, 0.3 * pulsoAltar);
-  dibujarOndaAgua(p, altar.x, altar.y, 3.8 * esc, 3.8 * esc, C.esmeraldaClaro, 0.35 + 0.4 * pulsoAltar);
-  for (let k = 0; k < 2; k++) {
-    const u = (t * 0.34 + k * 0.5) % 1;
-    const pBot = proy.aCanvas(24.2 + k * 1.2, 30.0);
-    const pTop = proy.aCanvas(25.2 - k * 1.0, 14.0);
-    const x = pBot.x + (pTop.x - pBot.x) * u + Math.sin(u * TAU * 1.5 + k * Math.PI) * 3.5 * esc;
-    const y = pBot.y + (pTop.y - pBot.y) * u;
+  const baseAltar = proy.aCanvas(24.8, 35.5);
+  const pulsoAltar = 0.58 + 0.42 * Math.sin(t * 1.8);
+  p.glow(altar.x, altar.y, 18 * esc, C.esmeralda, 0.34 * pulsoAltar);
+  dibujarSelloRunicoPiso(
+    p,
+    baseAltar.x,
+    baseAltar.y,
+    11 * esc,
+    0.32,
+    t,
+    C.esmeraldaClaro,
+    C.bosqueOscuro,
+    C.cianClaro,
+    C.esmeralda,
+    4,
+  );
+
+  for (let s = 0; s < 3; s++) {
+    const u = (t * 0.25 + s * 0.333) % 1;
+    const sx = altar.x + Math.sin(u * TAU * 1.4 + s * 2.1) * 4.5 * esc;
+    const sy = altar.y + 4 * esc - u * 26 * esc;
     const a = Math.sin(u * Math.PI);
-    p.blend(x, y, C.esmeraldaClaro, 0.8 * a);
-    p.light(x, y, C.esmeralda, 0.4 * a);
+    sigil(p, (s * 3 + Math.floor(t * 0.25)) % 8, sx, sy, a > 0.82 ? C.blanco : C.esmeraldaClaro, a * 0.92, C.bosqueOscuro);
+    p.glow(sx, sy, 6 * esc, C.esmeralda, 0.32 * a);
+    if (u > 0.85) {
+      sparkle(p, sx, sy, 2, C.cianClaro, C.esmeralda, 0.45 * (1 - (u - 0.85) / 0.15));
+    }
   }
 
-  // 3. Bruma verde-azulada orgánica emergiendo del barranco profundo bajo la plataforma rival
+  // 3. Tres mariposas espirituales pixel-art volando en figura de ocho por el claro y el barranco
+  const mariposasBosque: ReadonlyArray<[number, number, number, number, number]> = [
+    [37.0, 26.0, 8.0, 5.0, 0.0],
+    [47.5, 36.0, 6.5, 4.0, 2.1],
+    [68.5, 69.0, 6.0, 4.5, 4.2],
+  ];
+  for (let i = 0; i < mariposasBosque.length; i++) {
+    const [cx, cy, ax, ay, fase] = mariposasBosque[i];
+    const bx = cx + Math.sin(t * 0.9 + fase) * ax;
+    const by = cy + Math.sin(t * 1.8 + fase) * ay;
+    const pt = proy.aCanvas(bx, by);
+    dibujarMariposaPixel(
+      p,
+      pt.x,
+      pt.y,
+      t * 15 + i * 2.3,
+      i === 1 ? C.oroClaro : C.esmeraldaClaro,
+      C.bosqueOscuro,
+      i === 1 ? C.esmeralda : C.cian,
+    );
+    const bxPrev = cx + Math.sin((t - 0.03) * 0.9 + fase) * ax;
+    const byPrev = cy + Math.sin((t - 0.03) * 1.8 + fase) * ay;
+    const pPrev = proy.aCanvas(bxPrev, byPrev);
+    mote(p, pt.x, pt.y, (pt.x - pPrev.x) * 18, (pt.y - pPrev.y) * 18, C.esmeraldaClaro, 0.7, 0.65, 0.25);
+  }
+
+  // 4. Bruma verde-azulada orgánica emergiendo del barranco rival + hojas 3D reales drawLeaf()
   for (let i = 0; i < 3; i++) {
     const bx = 62 + i * 9 + Math.sin(t * 0.4 + i) * 3;
     const by = 72 + i * 7;
     const pt = proy.aCanvas(bx, by);
-    dibujarBandaBrumaOrganica(p, pt.x, pt.y, 18 * esc, 5 * esc, C.bosqueVerde, 0.11, t, i * 2.4);
+    dibujarBandaBrumaOrganica(p, pt.x, pt.y, 19 * esc, 5.2 * esc, C.bosqueVerde, 0.13, t, i * 2.4);
   }
 
-  // 4. 3 cintas suaves de brisa forestal cruzando entre los troncos del fondo
-  for (let i = 0; i < 3; i++) {
-    const u = (t * 0.18 + i * 0.33) % 1;
-    const xPct = 14 + u * 48;
-    const yPct = 20 + i * 11;
-    const p0 = proy.aCanvas(xPct, yPct);
-    const p1 = proy.aCanvas(xPct + 12, yPct + 1.2);
-    dibujarCintaBrisa(p, p0, p1, 1.5 * esc, t, i * 2.1, C.esmeraldaClaro, Math.sin(u * Math.PI) * 0.24);
-  }
-
-  // 5. 7 hojas pixel-art cayendo con balanceo + 5 luciérnagas espirituales acotadas
   for (let i = 0; i < 7; i++) {
     const edad = (t * (0.14 + (i % 3) * 0.03) + hashDeterminista(i, 121)) % 1;
-    const xPct = 16 + hashDeterminista(i, 127) * 56 + Math.sin(edad * TAU * 2 + i) * 4.5;
+    const xPct = 15 + hashDeterminista(i, 127) * 58 + Math.sin(edad * TAU * 2 + i) * 4.5;
     const yPct = 4 + edad * 86;
     const pt = proy.aCanvas(xPct, yPct);
-    const col = i % 3 === 0 ? C.hojaVerde : i % 2 === 0 ? C.esmeralda : C.hojaDorada;
-    const a = Math.sin(edad * Math.PI) * 0.92;
-    const dir = Math.sin(t * 4.0 + i) > 0 ? 1 : -1;
-    p.blend(pt.x, pt.y, col, a);
-    p.blend(pt.x + dir, pt.y, col, a * 0.9);
-    p.blend(pt.x + dir, pt.y + 1, C.bosqueVerde, a * 0.8);
+    const len = (4.8 + (i % 3) * 1.1) * esc;
+    drawLeaf(p, pt.x, pt.y, len, 1.7 * esc, 0.6 + Math.sin(t * 2.6 + i) * 0.6, t * 3.4 + i, PAL_HOJA_BOSQUE, Math.sin(edad * Math.PI) * 0.92);
   }
 
-  for (let i = 0; i < 5; i++) {
-    const bx = i < 3 ? 28 + i * 9 : 60 + (i - 3) * 14;
-    const by = i < 3 ? 22 + i * 10 : 72 + (i - 3) * 8;
+  // 5. 4 luciérnagas espirituales acotadas con sparkle()
+  for (let i = 0; i < 4; i++) {
+    const bx = i < 2 ? 31 + i * 11 : 60 + (i - 2) * 14;
+    const by = i < 2 ? 20 + i * 11 : 73 + (i - 2) * 8;
     const pt = proy.aCanvas(bx + Math.sin(t * 0.7 + i * 2) * 3.2, by + Math.cos(t * 0.6 + i) * 2.2);
     const parpadeo = 0.25 + 0.75 * (0.5 + 0.5 * Math.sin(t * 2.4 + i * 2.5));
-    p.blend(pt.x, pt.y, parpadeo > 0.75 ? C.blanco : C.esmeraldaClaro, parpadeo);
-    p.glow(pt.x, pt.y, 5 * esc, C.esmeralda, 0.36 * parpadeo);
+    if (parpadeo > 0.62) {
+      sparkle(p, pt.x, pt.y, 2, C.esmeraldaClaro, C.esmeralda, parpadeo * 0.55);
+    } else {
+      p.blend(pt.x, pt.y, C.esmeraldaClaro, parpadeo);
+      p.glow(pt.x, pt.y, 4 * esc, C.esmeralda, 0.3 * parpadeo);
+    }
   }
 }
 
@@ -922,47 +1169,30 @@ function dibujarBosqueFrente(
   t: number,
 ): void {
   const esc = proy.escala;
-  // 3 hojas en los extremos y una cinta sutil de brisa en la esquina superior izquierda
+  // 3 hojas 3D en los extremos laterales + 1 mariposa espiritual en la esquina superior izquierda
   for (let i = 0; i < 3; i++) {
     const edad = (t * (0.18 + i * 0.04) + i * 0.31) % 1;
     const lado = i % 2 === 0 ? 7 + i * 3 : 88 - i * 2;
     const pt = proy.aCanvas(lado + Math.sin(edad * TAU * 2 + i) * 3, -4 + edad * 104);
-    const col = i % 2 === 0 ? C.hojaVerde : C.hojaOtono;
-    p.blend(pt.x, pt.y, col, 0.9);
-    p.blend(pt.x + 1, pt.y, col, 0.85);
-    p.blend(pt.x + 1, pt.y + 1, C.bosqueVerde, 0.8);
+    drawLeaf(p, pt.x, pt.y, (6.5 + i * 0.8) * esc, 2.2 * esc, 0.7 + Math.cos(t * 2.8 + i) * 0.5, t * 4.0 + i, PAL_HOJA_BOSQUE, 0.9);
   }
-  const u = (t * 0.22) % 1;
-  dibujarCintaBrisa(
-    p,
-    proy.aCanvas(4 + u * 18, 12),
-    proy.aCanvas(16 + u * 18, 15),
-    1.4 * esc,
-    t,
-    0.7,
-    C.esmeraldaClaro,
-    Math.sin(u * Math.PI) * 0.22,
-  );
+  const mx = 13.0 + Math.sin(t * 0.85) * 5.0;
+  const my = 15.0 + Math.sin(t * 1.7) * 3.5;
+  const ptM = proy.aCanvas(mx, my);
+  dibujarMariposaPixel(p, ptM.x, ptM.y, t * 14, C.cianClaro, C.bosqueOscuro, C.esmeralda);
 }
 
 // ---------------------------------------------------------------------------
 // 4. PASO DE LOS RISCOS: relámpagos CONSTANTES y vetas de magma ultrafinas (1 px)
 // ---------------------------------------------------------------------------
 const VETAS_MAGMA_RISCOS: ReadonlyArray<{ pts: ReadonlyArray<[number, number]>; ancho: number }> = [
-  // Grieta principal del risco
   { pts: [[24.0, 10.5], [24.8, 14.5], [26.2, 18.2], [26.2, 25.5], [26.9, 33.0], [29.2, 38.5], [30.1, 45.2]], ancho: 1.25 },
-  // Bifurcación izquierda superior
   { pts: [[24.8, 14.5], [23.2, 20.8], [21.8, 24.0]], ancho: 1.0 },
-  // Bifurcación derecha del risco
   { pts: [[26.2, 18.2], [29.2, 23.5], [31.0, 31.0], [34.2, 37.5], [36.4, 43.0], [36.8, 46.8]], ancho: 1.1 },
-  // Venas transversales y borde del sendero
   { pts: [[26.9, 33.0], [30.6, 32.0]], ancho: 1.0 },
   { pts: [[38.0, 46.8], [43.5, 44.2], [48.2, 41.2]], ancho: 1.0 },
-  // Grieta del arco izquierdo
   { pts: [[5.2, 44.0], [6.8, 47.5], [8.0, 52.5], [9.3, 58.0], [11.5, 60.5]], ancho: 1.0 },
-  // Derrame inferior central-derecho
   { pts: [[53.5, 84.5], [55.5, 89.5], [55.8, 96.0], [54.5, 99.5]], ancho: 1.15 },
-  // Borde derecho del precipicio
   { pts: [[60.0, 79.5], [62.8, 83.0], [62.2, 88.5], [59.5, 94.5], [58.2, 99.5]], ancho: 1.05 },
 ];
 
@@ -993,7 +1223,6 @@ function dibujarRiscosFondo(
     intensidad: int1,
   });
 
-  // Arco horizontal nube a nube constante en el frente principal
   const arcoNubeA = proy.aCanvas(61.5, 11.5);
   const arcoNubeB = proy.aCanvas(72.5, 13.0);
   dibujarRayoConstante(p, arcoNubeA.x, arcoNubeA.y, arcoNubeB.x, arcoNubeB.y, {
@@ -1073,7 +1302,7 @@ function dibujarRiscosFondo(
     );
   }
 
-  // 5. Solo 5 ráfagas finas de viento cálido/ceniza (sin nube de puntos)
+  // 5. 5 ráfagas finas de viento cálido/ceniza
   for (let i = 0; i < 5; i++) {
     const edad = (t * (0.42 + (i % 3) * 0.1) + hashDeterminista(i, 101)) % 1;
     const xPct = 10 + i * 16 + edad * 22;
@@ -1090,7 +1319,6 @@ function dibujarRiscosFrente(
   t: number,
 ): void {
   const esc = proy.escala;
-  // 3 ráfagas finas de vendaval en el borde inferior (cero invasión central)
   for (let i = 0; i < 3; i++) {
     const edad = (t * (0.52 + i * 0.12) + hashDeterminista(i, 331)) % 1;
     const xPct = -4 + edad * 108;
@@ -1110,24 +1338,15 @@ const FLUJOS_LAVA_CUEVA: ReadonlyArray<{
   vel: number;
   meandro: number;
 }> = [
-  // Cascada alta del techo izquierdo
   { pts: [[15.5, 0.0], [15.4, 17.5], [15.2, 35.5]], ancho: 2.8, vel: 25, meandro: 0.4 },
-  // Terraza / río superior izquierdo
   { pts: [[15.2, 36.2], [18.5, 39.2], [22.8, 41.8], [27.0, 43.2]], ancho: 2.1, vel: 12, meandro: 0.25 },
-  // Doble cascada media izquierda
   { pts: [[20.2, 43.8], [20.5, 50.5], [20.8, 57.5]], ancho: 1.9, vel: 22, meandro: 0.32 },
   { pts: [[23.8, 44.2], [23.8, 55.2]], ancho: 2.1, vel: 24, meandro: 0.32 },
-  // Hilillo lateral de la terraza izquierda
   { pts: [[28.5, 43.5], [28.5, 55.2]], ancho: 1.0, vel: 18, meandro: 0.16 },
-  // Hilillo fino bajo el puente
   { pts: [[64.6, 57.5], [64.4, 67.5], [62.8, 74.0], [62.2, 78.5]], ancho: 1.0, vel: 19, meandro: 0.15 },
-  // Cascada fina media-derecha
   { pts: [[76.5, 68.5], [73.4, 72.5], [73.1, 85.0]], ancho: 1.15, vel: 20, meandro: 0.18 },
-  // Cascada principal derecha (curvada sobre el labio rocoso)
   { pts: [[89.5, 66.0], [83.2, 69.2], [82.5, 74.0], [82.3, 93.0]], ancho: 2.6, vel: 24, meandro: 0.36 },
-  // Hilillo extremo derecho
   { pts: [[96.5, 49.5], [93.8, 53.5], [93.5, 63.0]], ancho: 1.0, vel: 17, meandro: 0.15 },
-  // Río inferior derecho de magma fluyendo
   { pts: [[58.5, 79.2], [64.8, 84.5], [71.5, 92.2], [79.5, 96.5]], ancho: 2.5, vel: 10, meandro: 0.28 },
 ];
 
@@ -1147,7 +1366,7 @@ function dibujarCuevaFondo(
 ): void {
   const esc = proy.escala;
 
-  // 1. Cascadas y ríos continuos de lava ultrafina (trazo suave por advección 1 px / trenzado)
+  // 1. Cascadas y ríos continuos de lava ultrafina
   for (let c = 0; c < FLUJOS_LAVA_CUEVA.length; c++) {
     const flujo = FLUJOS_LAVA_CUEVA[c];
     const ptsCanvas = flujo.pts.map(([xPct, yPct]) => proy.aCanvas(xPct, yPct));
@@ -1182,7 +1401,7 @@ function dibujarCuevaFondo(
     }
   }
 
-  // 3 burbujas suaves de magma en la poza superior y el río inferior derecho
+  // 3 burbujas de magma bubble() en cúpula en la poza superior y el río inferior derecho
   const burbujas: ReadonlyArray<[number, number, number]> = [
     [19.0, 39.2, 0.15],
     [68.5, 88.5, 0.48],
@@ -1192,14 +1411,12 @@ function dibujarCuevaFondo(
     const u = (t * 0.52 + fase) % 1;
     const pt = proy.aCanvas(bx, by);
     if (u < 0.72) {
-      const r = (0.9 + (u / 0.72) * 2.4) * esc;
-      p.disc(pt.x, pt.y, r, C.oro, (d) => (d > 0.55 ? 0.78 : 0.38));
+      const r = (1.1 + (u / 0.72) * 2.4) * esc;
+      bubble(p, pt.x, pt.y, r, C.crema, C.oro, C.naranja, 0.9, true);
       p.glow(pt.x, pt.y, r * 2.0, C.naranja, 0.24);
     } else {
-      const d = ((u - 0.72) / 0.28) * 3.8 * esc;
-      p.blend(pt.x - d, pt.y - 1, C.crema, 0.85);
-      p.blend(pt.x + d, pt.y - 1, C.crema, 0.85);
-      p.blend(pt.x, pt.y - d * 0.7, C.oro, 0.85);
+      const k = 1 - (u - 0.72) / 0.28;
+      sparkle(p, pt.x, pt.y - 1, 2, C.oro, C.naranja, 0.45 * k);
     }
   }
 
@@ -1249,7 +1466,7 @@ function dibujarCuevaFondo(
     dibujarDestelloAristaCristal(p, p0, p1, t, fase, C.violetaClaro, C.violeta, true);
   }
 
-  // 4. Murciélagos oscuros cruzando el abismo alto + solo 4 chispas cercanas a la lava
+  // 4. Murciélagos oscuros cruzando el abismo alto + 4 chispas cercanas a la lava
   const batCiclo = (t * 0.16) % 1;
   if (batCiclo < 0.5) {
     const prog = batCiclo / 0.5;
@@ -1279,15 +1496,14 @@ function dibujarCuevaFrente(
   t: number,
 ): void {
   const esc = proy.escala;
-  // Destello sutil en los cristales frontales derecho y centro-inferior + vapor térmico tenue del río inferior
   const pCristalDer = proy.aCanvas(94.5, 62.5);
   const pCristalCen = proy.aCanvas(59.2, 81.5);
   const f1 = Math.pow(0.5 + 0.5 * Math.sin(t * 2.2), 3);
   const f2 = Math.pow(0.5 + 0.5 * Math.sin(t * 2.2 + 2.5), 3);
   p.glow(pCristalDer.x, pCristalDer.y, 7 * esc, C.violeta, 0.14 + 0.1 * f1);
   p.glow(pCristalCen.x, pCristalCen.y, 6 * esc, C.violeta, 0.12 + 0.1 * f2);
-  dibujarEstrellaDestello(p, pCristalDer.x, pCristalDer.y, C.blanco, C.violetaClaro, f1 * 0.8, 3);
-  dibujarEstrellaDestello(p, pCristalCen.x, pCristalCen.y, C.blanco, C.violetaClaro, f2 * 0.75, 2);
+  if (f1 > 0.22) sparkle(p, pCristalDer.x, pCristalDer.y, 3, C.violetaClaro, C.violeta, 0.52 * f1);
+  if (f2 > 0.22) sparkle(p, pCristalCen.x, pCristalCen.y, 2, C.violetaClaro, C.violeta, 0.48 * f2);
 
   for (let i = 0; i < 2; i++) {
     const u = (t * 0.28 + i * 0.5) % 1;
@@ -1306,7 +1522,7 @@ function dibujarCuevaFrente(
 }
 
 // ---------------------------------------------------------------------------
-// 6. PICO DE LA CUMBRE: cortina detallada de aurora boreal, reflejos en hielo y agujas
+// 6. PICO DE LA CUMBRE (ZONA FINAL): cristales 3D, sello crío-rúnico, aurora y copos
 // ---------------------------------------------------------------------------
 const AGUJAS_HIELO_CUMBRE: ReadonlyArray<[[number, number], [number, number], number]> = [
   [[18.5, 40.0], [24.2, 9.0], 0.0],
@@ -1320,40 +1536,42 @@ function dibujarCortinaAurora(
   t: number,
   esc: number,
 ): void {
-  const pIni = proy.aCanvas(27.0, 15.0);
-  const pFin = proy.aCanvas(76.0, 15.0);
+  const pIni = proy.aCanvas(26.0, 15.0);
+  const pFin = proy.aCanvas(77.0, 15.0);
   const xIni = Math.round(pIni.x);
   const xFin = Math.round(pFin.x);
   const invSpan = 1 / Math.max(1, xFin - xIni);
 
   for (let x = xIni; x <= xFin; x += 2) {
     const frac = (x - xIni) * invSpan;
-    const xPct = 27.0 + frac * 49.0;
-    // Curva S fiel a la aurora pintada en pico-de-la-cumbre.webp
+    const xPct = 26.0 + frac * 51.0;
     const yBasePct =
       26.5 -
       frac * 20.5 +
-      Math.sin(frac * Math.PI * 2.1 + t * 0.55) * 2.4 +
-      Math.sin(frac * Math.PI * 4.5 - t * 0.9) * 1.1;
+      Math.sin(frac * Math.PI * 2.1 + t * 0.65) * 2.6 +
+      Math.sin(frac * Math.PI * 4.5 - t * 1.0) * 1.2;
     const ptBase = proy.aCanvas(xPct, Math.max(3.5, yBasePct));
 
     const pliegue =
-      0.5 +
-      0.32 * Math.sin(frac * 15.0 - t * 1.25) +
-      0.24 * noise2(frac * 6.5 - t * 0.35, t * 0.2, 77);
-    const intensidad = clamp(pliegue, 0.1, 1.0) * Math.sin(frac * Math.PI);
+      0.52 +
+      0.34 * Math.sin(frac * 16.0 - t * 1.45) +
+      0.24 * noise2(frac * 6.5 - t * 0.4, t * 0.25, 77);
+    const intensidad = clamp(pliegue, 0.14, 1.0) * Math.sin(frac * Math.PI);
     if (intensidad < 0.08) continue;
 
-    const altura = Math.round((13 + 11 * intensidad) * esc);
-    const colBajo = pliegue > 0.65 ? C.cianClaro : C.esmeraldaClaro;
-    p.glow(ptBase.x, ptBase.y - 3 * esc, 10 * esc, colBajo, 0.22 * intensidad);
+    const altura = Math.round((15 + 14 * intensidad) * esc);
+    const colBajo = pliegue > 0.62 ? C.cianClaro : C.esmeraldaClaro;
+    p.glow(ptBase.x, ptBase.y - 4 * esc, 12 * esc, colBajo, 0.3 * intensidad);
 
     for (let dy = 0; dy < altura; dy++) {
       const v = dy / altura;
-      const a = 0.34 * intensidad * Math.sin(Math.pow(v, 0.65) * Math.PI);
-      const col = v < 0.22 ? colBajo : v < 0.68 ? C.esmeralda : C.violetaClaro;
+      const a = 0.46 * intensidad * Math.sin(Math.pow(v, 0.62) * Math.PI);
+      const col = v < 0.24 ? colBajo : v < 0.66 ? C.esmeralda : C.violetaClaro;
       p.blend(x, ptBase.y - dy, col, a);
-      p.blend(x + 1, ptBase.y - dy, col, a * 0.72);
+      p.blend(x + 1, ptBase.y - dy, col, a * 0.78);
+      if (v < 0.45) {
+        p.light(x, ptBase.y - dy, colBajo, 0.28 * a);
+      }
     }
   }
 }
@@ -1365,33 +1583,97 @@ function dibujarCumbreFondo(
 ): void {
   const esc = proy.escala;
 
-  // 1. Cortina detallada de Aurora Boreal columna a columna
+  // 1. Aurora Boreal potenciada + arcos geomagnéticos polares constantes en el cielo
   dibujarCortinaAurora(p, proy, t, esc);
 
-  // 2. 8 estrellas árticas tenues + estrella fugaz ocasional
+  const arcoPolar1A = proy.aCanvas(35.0, 21.0);
+  const arcoPolar1B = proy.aCanvas(52.0, 14.0);
+  dibujarRayoConstante(p, arcoPolar1A.x, arcoPolar1A.y, arcoPolar1B.x, arcoPolar1B.y, {
+    t,
+    semillaBase: 701,
+    cadenciaHz: 8.5,
+    jag: 0.16,
+    depth: 3,
+    numRamas: 1,
+    largoRama: 8 * esc,
+    colorNucleo: C.cianClaro,
+    colorMedio: C.esmeraldaClaro,
+    colorHalo: C.hieloAzul,
+    intensidad: 0.48 + 0.32 * (0.5 + 0.5 * Math.sin(t * 3.8)),
+  });
+
+  const arcoPolar2A = proy.aCanvas(56.0, 13.0);
+  const arcoPolar2B = proy.aCanvas(70.0, 7.5);
+  dibujarRayoConstante(p, arcoPolar2A.x, arcoPolar2A.y, arcoPolar2B.x, arcoPolar2B.y, {
+    t,
+    semillaBase: 809,
+    cadenciaHz: 9.2,
+    jag: 0.16,
+    depth: 3,
+    numRamas: 1,
+    largoRama: 7 * esc,
+    colorNucleo: C.esmeraldaClaro,
+    colorMedio: C.cian,
+    colorHalo: C.hieloAzul,
+    intensidad: 0.46 + 0.34 * (0.5 + 0.5 * Math.sin(t * 4.2 + 1.8)),
+  });
+
+  // 2. 8 estrellas árticas + estrella fugaz ocasional
   for (let i = 0; i < 8; i++) {
     const sx = 18 + hashDeterminista(i, 181) * 64;
     const sy = 2 + hashDeterminista(i, 193) * 15;
     const pt = proy.aCanvas(sx, sy);
-    const tw = 0.28 + 0.72 * (0.5 + 0.5 * Math.sin(t * (1.8 + (i % 3) * 0.6) + i * 2.1));
-    p.blend(pt.x, pt.y, i % 3 === 0 ? C.blanco : C.hieloClaro, tw * 0.88);
+    const tw = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * (1.8 + (i % 3) * 0.6) + i * 2.1));
+    p.blend(pt.x, pt.y, i % 3 === 0 ? C.blanco : C.hieloClaro, tw * 0.9);
   }
   dibujarEstrellaFugaz(p, proy, t, 8.8, 3.4, C.hieloClaro);
 
-  // 3. Reflejo móvil de la aurora y barrido fino por las grietas del lago helado y plataforma rival
-  const brilloLago = proy.aCanvas(37 + Math.sin(t * 0.55) * 10, 74 + Math.cos(t * 0.45) * 3);
-  p.glow(brilloLago.x, brilloLago.y, 18 * esc, C.esmeraldaClaro, 0.14);
-  p.glow(brilloLago.x, brilloLago.y, 12 * esc, C.hieloAzul, 0.16);
-  dibujarDestelloAristaCristal(
+  // 3. Dos Cristales de Hielo 3D rotatorios (fx/ice/ice-crystal.js) flotando sobre el valle y abismo
+  const cristalIzq = proy.aCanvas(42.5, 47.0);
+  const tCrisA = t % fxCristalHielo.meta.duration;
+  conOrigen(p, cristalIzq.x, cristalIzq.y, () => {
+    fxCristalHielo.drawBack(p, tCrisA, OPTS_CRISTAL_HIELO_A);
+    fxCristalHielo.draw(p, tCrisA, OPTS_CRISTAL_HIELO_A);
+  });
+
+  const cristalDer = proy.aCanvas(79.5, 79.0);
+  const tCrisB = (t + 1.4) % fxCristalHielo.meta.duration;
+  conOrigen(p, cristalDer.x, cristalDer.y, () => {
+    fxCristalHielo.drawBack(p, tCrisB, OPTS_CRISTAL_HIELO_B);
+    fxCristalHielo.draw(p, tCrisB, OPTS_CRISTAL_HIELO_B);
+  });
+
+  // 4. Sello crío-rúnico girando bajo el lago helado (36.5 %, 74.5 %) + onda periódica de escarcha
+  const centroLagoHielo = proy.aCanvas(36.5, 74.5);
+  dibujarSelloRunicoPiso(
     p,
-    proy.aCanvas(25.0, 74.0),
-    proy.aCanvas(50.5, 71.0),
+    centroLagoHielo.x,
+    centroLagoHielo.y,
+    24 * esc,
+    0.28,
     t,
-    0.2,
+    C.hieloClaro,
+    C.hieloProfundo,
     C.hieloBlanco,
     C.hieloAzul,
-    false,
+    6,
   );
+  const cicloOnda = (t * 0.28) % 1;
+  if (cicloOnda < 0.55) {
+    const u = cicloOnda / 0.55;
+    band(
+      p,
+      centroLagoHielo.x,
+      centroLagoHielo.y,
+      (6 + u * 44) * esc,
+      0.26,
+      Math.max(1.2, 3.5 * (1 - u)),
+      (1 - u) * 0.85,
+      RAMPA_HIELO,
+      () => true,
+      u < 0.2,
+    );
+  }
   dibujarDestelloAristaCristal(
     p,
     proy.aCanvas(60.5, 40.5),
@@ -1403,7 +1685,21 @@ function dibujarCumbreFondo(
     false,
   );
 
-  // 4. Energía cristalina ascendiendo por las aristas de las 3 agujas glaciares
+  // 5. Espigas facetadas de hielo crystal() con barrido especular y destellos en agujas glaciares
+  const espigasLateral: ReadonlyArray<[number, number, number, number, number, number]> = [
+    [14.5, 42.5, 11, 4.5, -1.5, 0.0],
+    [23.5, 44.5, 9, 4.0, 1.8, 0.35],
+    [86.0, 35.5, 11, 4.5, 2.0, 0.7],
+  ];
+  for (const [ex, ey, h, w, lean, fase] of espigasLateral) {
+    const pt = proy.aCanvas(ex, ey);
+    const glint = (t * 0.65 + fase) % 1.4;
+    crystal(p, pt.x, pt.y, h * esc, w * esc, lean * esc, RAMPA_HIELO_NUM, {
+      a: 0.88,
+      glint: glint <= 1 ? glint : -1,
+    });
+  }
+
   for (let i = 0; i < AGUJAS_HIELO_CUMBRE.length; i++) {
     const [aPct, bPct, fase] = AGUJAS_HIELO_CUMBRE[i];
     dibujarDestelloAristaCristal(
@@ -1418,32 +1714,49 @@ function dibujarCumbreFondo(
     );
   }
 
-  // 5. Neblina glacial orgánica en valles y precipicio + 4 cintas de viento ártico + 10 trazos de nieve
+  // 6. Neblina glacial en valles + 8 copos hexagonales rotatorios + ráfagas árticas de viento
   for (let i = 0; i < 3; i++) {
     const pt = proy.aCanvas(36 + i * 13 + Math.sin(t * 0.35 + i) * 3, 49 + (i % 2) * 3);
-    dibujarBandaBrumaOrganica(p, pt.x, pt.y, 20 * esc, 3.6 * esc, C.nubeFria, 0.11, t, i * 2.2);
+    dibujarBandaBrumaOrganica(p, pt.x, pt.y, 20 * esc, 3.6 * esc, C.nubeFria, 0.12, t, i * 2.2);
   }
 
-  for (let i = 0; i < 4; i++) {
-    const u = (t * 0.28 + i * 0.25) % 1;
+  for (let i = 0; i < 8; i++) {
+    const r1 = hashDeterminista(i, 241);
+    const r2 = hashDeterminista(i, 251);
+    const xPct = (r1 * 100 - t * (10 + (i % 3) * 3) + 2000) % 100;
+    const yPct = (r2 * 100 + t * (12 + (i % 3) * 3)) % 100;
+    const pt = proy.aCanvas(xPct, yPct);
+    const largo = (2.4 + (i % 3) * 0.75) * esc;
+    dibujarCopoHexagonal(p, pt.x, pt.y, largo, t * (1.2 + (i % 2) * 0.5) + i, 0.78);
+  }
+
+  for (let i = 0; i < 5; i++) {
+    const u = (t * 0.28 + i * 0.2) % 1;
     const xPct = 98 - u * 106;
-    const yPct = 28 + i * 16;
-    const p0 = proy.aCanvas(xPct + 12, yPct - 1.5);
-    const p1 = proy.aCanvas(xPct, yPct + 1.5);
-    dibujarCintaBrisa(p, p0, p1, 1.5 * esc, t, i * 1.9, C.hieloBlanco, Math.sin(u * Math.PI) * 0.28);
+    const yPct = 24 + i * 15;
+    dibujarCintaBrisa(
+      p,
+      proy.aCanvas(xPct + 12, yPct - 1.5),
+      proy.aCanvas(xPct, yPct + 1.5),
+      1.6 * esc,
+      t,
+      i * 1.9,
+      C.hieloBlanco,
+      Math.sin(u * Math.PI) * 0.32,
+    );
   }
 
   const rafaga = Math.sin(t * 0.9) * 3.0;
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 14; i++) {
     const r1 = hashDeterminista(i, 211);
     const r2 = hashDeterminista(i, 223);
     const medio = i % 2 === 0;
-    const velY = medio ? 15 : 10;
-    const velX = (medio ? -12 : -7) + rafaga * 0.45;
+    const velY = medio ? 16 : 11;
+    const velX = (medio ? -13 : -8) + rafaga * 0.45;
     const xPct = (r1 * 100 + t * velX + 2000) % 100;
     const yPct = (r2 * 100 + t * velY) % 100;
     const pt = proy.aCanvas(xPct, yPct);
-    dibujarTrazoSuave1Px(p, pt.x, pt.y, pt.x - 1.5 * esc, pt.y + 1.5 * esc, C.hieloClaro, medio ? 0.8 : 0.55);
+    dibujarTrazoSuave1Px(p, pt.x, pt.y, pt.x - 1.8 * esc, pt.y + 1.8 * esc, C.hieloClaro, medio ? 0.84 : 0.6);
   }
 }
 
@@ -1453,20 +1766,28 @@ function dibujarCumbreFrente(
   t: number,
 ): void {
   const esc = proy.escala;
-  // 2 bandas de neblina glacial soplando por el precipicio inferior + 4 trazos diagonales de ventisca
+  // 4 copos hexagonales grandes en primer plano (en bordes sin tapar sprites) + ventisca y neblina
+  for (let i = 0; i < 4; i++) {
+    const r1 = hashDeterminista(i, 379);
+    const xPct = (r1 * 100 - t * (16 + i * 3) + 3000) % 100;
+    const yBase = i < 2 ? 12 + i * 10 : 82 + (i - 2) * 8;
+    const yPct = (yBase + Math.sin(t * 1.4 + i) * 4 + 100) % 100;
+    const pt = proy.aCanvas(xPct, yPct);
+    dibujarCopoHexagonal(p, pt.x, pt.y, (3.4 + (i % 2) * 0.8) * esc, -t * 1.6 + i, 0.85);
+  }
   for (let i = 0; i < 2; i++) {
     const mx = 104 - ((t * (6.5 + i * 1.8) + i * 52) % 114);
     const my = 87 + i * 7;
     const pt = proy.aCanvas(mx, my);
-    dibujarBandaBrumaOrganica(p, pt.x, pt.y, 28 * esc, 4.2 * esc, C.nubeFria, 0.11, t, i * 2.9);
+    dibujarBandaBrumaOrganica(p, pt.x, pt.y, 28 * esc, 4.2 * esc, C.nubeFria, 0.12, t, i * 2.9);
   }
-  for (let i = 0; i < 4; i++) {
+  for (let i = 0; i < 6; i++) {
     const r1 = hashDeterminista(i, 353);
     const r2 = hashDeterminista(i, 367);
-    const xPct = (r1 * 100 - t * (20 + i * 4) + 3000) % 100;
+    const xPct = (r1 * 100 - t * (21 + i * 3.5) + 3000) % 100;
     const yPct = (r2 * 100 + t * (22 + i * 3)) % 100;
     const pt = proy.aCanvas(xPct, yPct);
-    dibujarTrazoSuave1Px(p, pt.x, pt.y, pt.x - 2.2 * esc, pt.y + 2.0 * esc, C.blanco, 0.78);
+    dibujarTrazoSuave1Px(p, pt.x, pt.y, pt.x - 2.4 * esc, pt.y + 2.2 * esc, C.blanco, 0.82);
   }
 }
 

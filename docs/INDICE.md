@@ -20,7 +20,7 @@ Este documento es el enrutador ligero (~2 KB) para navegar el proyecto sin neces
 | **7** | Combate y captura (AV4) | ✅ Completada | `funcionalidad/fase-07-combate` | [FASE-07.md](file:///docs/workflows/FASE-07.md) | L374–L393 |
 | **8** | Integración Front↔API | ✅ Completada | `funcionalidad/fase-08-integracion` | [FASE-08.md](file:///docs/workflows/FASE-08.md) | L394–L410 |
 | **9** | Seguridad y cierre base | ✅ Completada | `pruebas/fase-09-seguridad` | [FASE-09.md](file:///docs/workflows/FASE-09.md) | L415–L431 |
-| **10** | Enriquecimiento UX y Combate Táctico | ✅ Completada (10a a 10w: limpieza tarjetas, equilibrio abisal, ondas en pilares, calibración columnas, responsive del hub, modales sin desborde, requisitos limpios, dioramas vivos de La Cumbre, Cueva Umbría y Paso de los Riscos, auditoría móvil/copy/safe-area, transición 16-bit, Sonner retro y **10w: 8 afinidades elementales, doble afinidad y elemento por movimiento**) | `funcionalidad/fase-10w-afinidades-dobles` | [10-20-afinidades-dobles.md](file:///docs/workflows/fase-10/10-20-afinidades-dobles.md) | L437–L572 |
+| **10** | Enriquecimiento UX y Combate Táctico | ✅ Completada (10a a 10x: limpieza tarjetas, equilibrio abisal, ondas en pilares, calibración columnas, responsive del hub, modales sin desborde, requisitos limpios, dioramas vivos de La Cumbre, Cueva Umbría y Paso de los Riscos, auditoría móvil/copy/safe-area, transición 16-bit, Sonner retro, **10w: 8 afinidades elementales, doble afinidad y elemento por movimiento** y **10x: motor VFX pixel-art de combate con `pixelfx` en capas back/front**) | `funcionalidad/fase-10x-combate-vfx-pixelfx` | [10-21-combate-vfx-pixelfx.md](file:///docs/workflows/fase-10/10-21-combate-vfx-pixelfx.md) | L437–L572 |
 | **11** | Extras: Gateway y UI (+5) | ✅ Completada (**11a:** Kong DB-less +2 · **11b:** Auditoría UI `8bitcn/ui` +3) | `funcionalidad/fase-11b-auditoria-ui` | [FASE-11.md](file:///docs/workflows/FASE-11.md) | L574–L591 |
 | **12** | Entrega final (FIN) y coherencia v1.0.1 | ✅ Completada (`version-1.0.0` + auditoría documental `version-1.0.1`) | `documentacion/auditoria-coherencia-v1` | [INFORME-FINAL.md](informe/INFORME-FINAL.md) | L593–L606 |
 | **13** | Multijugador (opcional) | Descartada (sin puntos extra, `A-7`) | `funcionalidad/fase-13-presencia` | — | L608–L620 |
@@ -40,7 +40,7 @@ Consulta estos archivos solo cuando la tarea toque directamente su dominio:
 | **Servidores MCP** | [docs/mcp.md](file:///docs/mcp.md) | Configuración y límites de MCP. |
 | **Fórmulas y Balance** | [docs/reglas-juego.md](reglas-juego.md) | Daño, captura, XP, pesos y progreso. |
 | **Contrato REST** | [docs/contrato-api.md](contrato-api.md) | Rutas, DTOs y payloads (`44` rutas / `46` operaciones en [swagger-openapi.json](swagger-openapi.json)). |
-| **Decisiones técnicas** | [docs/decisiones.md](decisiones.md) | Elección de librerías, versiones y justificaciones (`D-01` a `D-24`). |
+| **Decisiones técnicas** | [docs/decisiones.md](decisiones.md) | Elección de librerías, versiones y justificaciones (`D-01` a `D-25`). |
 | **Diagramas Mermaid** | [docs/diagramas/](diagramas/) | 10 diagramas `.mmd` y `.png` sincronizados a `v1.0.1`. |
 | **Informe técnico** | [docs/informe/INFORME-FINAL.md](informe/INFORME-FINAL.md) | Secciones incrementales `01` a `11` e índice maestro consolidado. |
 

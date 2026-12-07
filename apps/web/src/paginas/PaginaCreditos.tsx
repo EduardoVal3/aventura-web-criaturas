@@ -335,6 +335,42 @@ SOFTWARE.`}
         </Card>
       </section>
 
+      {/* Motor de Efectos Visuales Pixel Art: pixelfx (MIT) */}
+      <section className="space-y-4" aria-labelledby="seccion-pixelfx">
+        <Card className="border-2 border-black shadow-[4px_4px_0_0_#000] bg-card rounded-none">
+          <CardHeader className="p-4 sm:p-5 pb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400 shrink-0" aria-hidden="true" />
+                <CardTitle id="seccion-pixelfx" className="retro text-xs sm:text-sm text-foreground tracking-tight leading-snug break-words">
+                  Efectos Visuales Pixel Art: pixelfx (Patch / Hugo Duprez)
+                </CardTitle>
+              </div>
+              <Badge className="border-2 border-black shadow-[2px_2px_0_0_#000] retro text-[8px] sm:text-[9px] px-2 py-0.5 rounded-none bg-emerald-500/20 text-emerald-400">
+                MIT License
+              </Badge>
+            </div>
+            <CardDescription className="retro text-[8px] sm:text-[9px] text-muted-foreground mt-1 leading-relaxed break-words">
+              Motor procedural de proyectiles, impactos elementales, auras y estados en capas (back/front)
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="p-4 sm:p-5 pt-2 retro text-[8px] sm:text-[9px] leading-relaxed text-muted-foreground break-words">
+            <p>
+              La arena de combate incorpora un subconjunto curado de efectos procedurales de{" "}
+              <a
+                href="https://github.com/patch-gg/pixelfx"
+                target="_blank"
+                rel="noreferrer"
+                className="text-primary underline hover:opacity-80 break-all"
+              >
+                patch-gg/pixelfx
+              </a>{" "}
+              (Copyright (c) 2026 Patch &amp; Hugo Duprez, licencia MIT), renderizados sobre lienzos transparentes pixelados en tiempo real.
+            </p>
+          </CardContent>
+        </Card>
+      </section>
+
       {/* Fuente de criaturas: Open5e y Wizards of the Coast (SRD 5.2) */}
       <section className="space-y-4" aria-labelledby="seccion-open5e">
         <Card className="border-2 border-black shadow-[4px_4px_0_0_#000] bg-card rounded-none">

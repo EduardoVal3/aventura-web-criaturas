@@ -2503,3 +2503,38 @@ Al probar la aplicación desplegada en teléfonos reales y auditar el código fu
 - **Verificación de calidad y cero regresiones:**
   - **Pruebas unitarias Web (`pnpm --filter web test`):** **120 de 120 pruebas aprobadas** (`0` fallos), incorporando validación de *frustum culling*, caché de halos, regulación de bruma y contrato retro de Sonner en [verificacion-hub-mundo.spec.ts](file:///c:/Users/USER/Desktop/projects/Proyecto%20Integrador%20ISC305%20Aventura%20Web%20Criaturas/apps/web/test/verificacion-hub-mundo.spec.ts).
   - **Typecheck, Linter y Compilación (`tsc`, `oxlint`, `vite build`):** `0` errores de TypeScript, `0` errores de linter y compilación limpia en producción.
+
+---
+
+## 42. Sub-Fase 10w: Sistema de 8 Afinidades Elementales, Doble Afinidad y Elemento por Movimiento (`funcionalidad/fase-10w-afinidades-dobles`)
+
+### 42.1 Diagnóstico Inicial y Auditoría Impeccable
+
+1. **Incongruencia elemental en especies híbridas y Legendarias:** El esquema original de 6 afinidades simples obligaba a etiquetar a `behir-abismo` (ataques eléctricos) únicamente como `sombra`, a `yeti` y `lobo-invernal` como `agua`, a `remorhaz-glaciar` (magma y escarcha) únicamente como `fuego` y a `mantarraya-espectral` solo como `sombra`.
+2. **Acoplamiento del multiplicador a la especie atacante y no al movimiento:** `resolverRonda` evaluaba `aliada.elemento` en vez del elemento real de la técnica elegida, provocando que los 4 botones de ataque mostraran siempre el mismo chip de efectividad.
+3. **Ausencia de protagonismo táctico en jefes Especiales y Legendarios:** Sin afinidad secundaria, las criaturas de ápice carecían de resistencias dobles ($0.56\times$), neutralizaciones defensivas ($1.0\times$) y vulnerabilidades compuestas ($2.25\times$).
+
+### 42.2 Mejoras Implementadas
+
+#### A. Identidad Retro y Jerarquía Visual (`docs/DESIGN.md`)
+- Se amplió `TRADUCCION_ELEMENTOS` en [catalogo-historial.ts](file:///c:/Users/USER/Desktop/projects/Proyecto%20Integrador%20ISC305%20Aventura%20Web%20Criaturas/apps/web/src/lib/catalogo-historial.ts) con los tokens retro de **`Hielo`** (`cyan-300/cyan-200`) y **`Rayo`** (`amber-300/amber-200`) y el auxiliar `obtenerAfinidadesCriatura`.
+- Las placas HUD de [PantallaCombate.tsx](file:///c:/Users/USER/Desktop/projects/Proyecto%20Integrador%20ISC305%20Aventura%20Web%20Criaturas/apps/web/src/paginas/PantallaCombate.tsx), las tarjetas y ficha táctica de [PantallaCatalogo.tsx](file:///c:/Users/USER/Desktop/projects/Proyecto%20Integrador%20ISC305%20Aventura%20Web%20Criaturas/apps/web/src/paginas/PantallaCatalogo.tsx) y las cápsulas de hábitat de [TarjetaSenderoConexion.tsx](file:///c:/Users/USER/Desktop/projects/Proyecto%20Integrador%20ISC305%20Aventura%20Web%20Criaturas/apps/web/src/components/mundo/TarjetaSenderoConexion.tsx) despliegan ahora doble badge elemental (`[FUEGO] [HIELO]`, `[RAYO] [SOMBRA]`) con iconos SVG de Lucide (`Snowflake`, `Zap`, cero emojis bajo `R1`).
+
+#### B. Componentes Táctiles `8bitcn/ui` y Hardening
+- Cada tarjeta de ataque (`C1..C4`) en [PantallaCombate.tsx](file:///c:/Users/USER/Desktop/projects/Proyecto%20Integrador%20ISC305%20Aventura%20Web%20Criaturas/apps/web/src/paginas/PantallaCombate.tsx) muestra el badge elemental del movimiento y su efectividad individual calculada por el servidor (`¡x2.25!`, `¡EFICAZ!`, `RESISTIDO`, `RES. x0.56`) con `flex-wrap` limpio sin desbordamiento horizontal en móvil y manteniendo `aria-busy` y el cerrojo contra doble clic.
+- Los textos flotantes de impacto resaltan golpes devastadores (`¡DEVASTADOR x2.25!`) y muy resistidos (`MUY RESISTIDO x0.56`), mientras los proyectiles usan `elementoMovimiento` para teñirse fielmente por ataque.
+
+#### C. Integración Multimedia y Audio Retro Centralizado (`assets.ts`)
+- Se mantuvo la síntesis Web Audio API centralizada (`eficaz`, `resistido`, `furia`, `golpe`) sin añadir dependencias externas ni warnings de autoplay.
+
+#### D. Reglas de Servidor y Contratos (`§2.4`, `D-24`)
+- **Persistencia aditiva:** Migración Prisma `20261207033018_afinidades_dobles_y_movimientos` (`elemento_secundario` en `especie`, `elemento` en `movimiento`), actualización idempotente en [importar-especies.ts](file:///c:/Users/USER/Desktop/projects/Proyecto%20Integrador%20ISC305%20Aventura%20Web%20Criaturas/apps/api/prisma/importar-especies.ts) y resincronización automática en [inicializar-nube.ts](file:///c:/Users/USER/Desktop/projects/Proyecto%20Integrador%20ISC305%20Aventura%20Web%20Criaturas/apps/api/prisma/inicializar-nube.ts).
+- **Motor puro 8×8 ([motor-combate.ts](file:///c:/Users/USER/Desktop/projects/Proyecto%20Integrador%20ISC305%20Aventura%20Web%20Criaturas/apps/api/src/modulos/combate/dominio/motor-combate.ts)):** Matriz congelada de 8 afinidades (`64` celdas: `11` ventajas, `13` desventajas, `40` neutrales), `multiplicadorAfinidad` compuesto con cancelación exacta de ventaja+resistencia a `1.0` y evaluación por `mov.elemento` en `resolverRonda`.
+- **Contratos retrocompatibles:** `EncuentrosService`, `CombateService`, `CapturaService`, `CriaturasService`, `MundoService` y `EquipoService` exponen `afinidadSecundaria`/`elementoSecundario`, `afinidades`, `elemento`/`elementoMovimiento` y `efectividadContraRival` por slot sin alterar campos previos.
+
+### 42.3 Verificación de Calidad y Cero Regresiones
+
+- **Pruebas unitarias API (`pnpm --filter api test`):** **146 de 146 pruebas aprobadas** en `44` suites (`0` fallos), validando matriz `8×8` inmutable, barrido INV-04 en `64` pares, multiplicadores compuestos (`2.25`, `1.5`, `1.0`, `0.75`, `0.5625`), `mov.elemento` en `resolverRonda`, integridad de las 10 especies de doble afinidad y `efectividadContraRival` en `EncuentrosService`.
+- **Pruebas unitarias Web (`pnpm --filter web test`):** **122 de 122 pruebas aprobadas** (`0` fallos), cubriendo las 8 afinidades, `obtenerAfinidadesCriatura` y `describirEfectividadMultiplicador`.
+- **Linter y Compilación (`pnpm --filter web lint`, `pnpm --filter web build`, `nest build`):** `0` errores de linter (`34` advertencias preexistentes, `0` nuevas), `0` errores de TypeScript y compilación de producción limpia en `apps/web` y `apps/api`.
+

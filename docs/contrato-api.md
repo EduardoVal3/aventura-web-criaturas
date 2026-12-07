@@ -1157,6 +1157,8 @@ Este documento define la especificación técnica de la API REST que comunica el
       "defensa": 73,
       "velocidad": 37,
       "afinidad": "agua",
+      "afinidadSecundaria": null,
+      "afinidades": ["agua"],
       "resonancia": 24,
       "esLegendaria": false,
       "estados": [
@@ -1175,6 +1177,8 @@ Este documento define la especificación técnica de la API REST que comunica el
       "defensa": 107,
       "velocidad": 50,
       "afinidad": "natura",
+      "afinidadSecundaria": null,
+      "afinidades": ["natura"],
       "resonancia": 86,
       "estados": [],
       "experiencia": 1250,
@@ -1182,10 +1186,10 @@ Este documento define la especificación técnica de la API REST que comunica el
       "xpSiguienteNivel": 1397,
       "xpNivelActual": 1006,
       "movimientos": [
-        { "nombre": "Tajo de Rama", "poder": 15, "tipoAccion": "Ataque melé", "slot": 1, "efecto": null, "estadoAplicado": null, "bloqueado": false },
-        { "nombre": "Arraigo Boscoso", "poder": 14, "tipoAccion": "Estado", "slot": 2, "efecto": "REGENERACION", "estadoAplicado": null, "bloqueado": false },
-        { "nombre": "Embestida de Tronco", "poder": 20, "tipoAccion": "Ataque melé", "slot": 3, "efecto": "STUN", "estadoAplicado": "PARALISIS", "bloqueado": false },
-        { "nombre": "Furia Silvestre", "poder": 30, "tipoAccion": "Ataque melé", "slot": 4, "efecto": "BARRERA", "estadoAplicado": "BASTION", "bloqueado": true }
+        { "nombre": "Tajo de Rama", "poder": 15, "tipoAccion": "Ataque melé", "slot": 1, "efecto": null, "elemento": "fisico", "efectividadContraRival": { "multiplicador": 1.0, "etiqueta": "NEUTRAL" }, "estadoAplicado": null, "bloqueado": false },
+        { "nombre": "Arraigo Boscoso", "poder": 14, "tipoAccion": "Estado", "slot": 2, "efecto": "REGENERACION", "elemento": "natura", "efectividadContraRival": { "multiplicador": 1.5, "etiqueta": "VENTAJA" }, "estadoAplicado": null, "bloqueado": false },
+        { "nombre": "Embestida de Tronco", "poder": 20, "tipoAccion": "Ataque melé", "slot": 3, "efecto": "STUN", "elemento": "natura", "efectividadContraRival": { "multiplicador": 1.5, "etiqueta": "VENTAJA" }, "estadoAplicado": "PARALISIS", "bloqueado": false },
+        { "nombre": "Furia Silvestre", "poder": 30, "tipoAccion": "Ataque melé", "slot": 4, "efecto": "BARRERA", "elemento": "natura", "efectividadContraRival": { "multiplicador": 1.5, "etiqueta": "VENTAJA" }, "estadoAplicado": "BASTION", "bloqueado": true }
       ]
     },
     "bitacora": [
@@ -1214,6 +1218,7 @@ Este documento define la especificación técnica de la API REST que comunica el
     "turno": 2,
     "accionJugador": {
       "movimiento": "Tajo de Rama",
+      "elementoMovimiento": "fisico",
       "danoCausado": 22,
       "hpRestanteRival": 13,
       "efectividad": "VENTAJA",
@@ -1225,6 +1230,7 @@ Este documento define la especificación técnica de la API REST que comunica el
     },
     "accionRival": {
       "movimiento": "Pinzazo",
+      "elementoMovimiento": "fisico",
       "danoCausado": 6,
       "hpRestanteAliado": 90,
       "efectividad": "DESVENTAJA",

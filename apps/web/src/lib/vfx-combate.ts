@@ -38,7 +38,14 @@ export type ClaveEfectoPixelFx =
   | "spark-arc"
   | "paralisis-estatica"
   | "quemadura-brasas"
-  | "escarcha-aura";
+  | "escarcha-aura"
+  | "veneno-burbujas"
+  | "sangrado-corte"
+  | "maldicion-sombra"
+  | "aturdimiento-estrellas"
+  | "enredo-atadura"
+  | "miedo-aura"
+  | "ceguera-bruma";
 
 export type ElementoVfx =
   | "fisico"
@@ -145,7 +152,9 @@ const EFECTOS_DEFENSIVOS_PROPIOS = new Set([
 const EFECTOS_CURACION_PROPIA = new Set(["REGENERACION", "PURIFICACION"]);
 
 const EFECTOS_VENENO = new Set(["VENENO", "VENENO_GRAVE"]);
+const EFECTOS_SANGRADO = new Set(["DESGARRO", "HERIDA"]);
 const EFECTOS_SISMICO = new Set(["SISMICO", "PETRIFICACION", "PETRIFICACION_LEVE"]);
+const PALETA_SANGRADO = ["#450a0a", "#7f1d1d", "#b91c1c", "#dc2626", "#ef4444", "#f87171", "#fecaca"];
 
 function normalizarElemento(elemento?: string | null): ElementoVfx {
   const limpio = (elemento ?? "fisico").trim().toLowerCase();
@@ -287,7 +296,83 @@ export function resolverVfxAtaque(entrada: EntradaResolucionAtaque): PlanVfxAtaq
     };
   }
 
-  // 2. Movimiento Insignia (Slot 4 / 100% Resonancia): clímax elemental completo
+  const esCorteEspada =
+    nombreNorm.includes("espada") ||
+    nombreNorm.includes("tajo") ||
+    nombreNorm.includes("cuchill") ||
+    nombreNorm.includes("quirurgico") ||
+    nombreNorm.includes("segador") ||
+    nombreNorm.includes("danza");
+
+  const esZarpazoOMordisco =
+    nombreNorm.includes("zarp") ||
+    nombreNorm.includes("garra") ||
+    nombreNorm.includes("mord") ||
+    nombreNorm.includes("dentell") ||
+    nombreNorm.includes("colmillo") ||
+    nombreNorm.includes("picot") ||
+    nombreNorm.includes("picad") ||
+    nombreNorm.includes("aguij") ||
+    nombreNorm.includes("pinza") ||
+    nombreNorm.includes("desgarro") ||
+    EFECTOS_SANGRADO.has(efecto);
+
+  const esMeleePorNombre =
+    esCorteEspada ||
+    esZarpazoOMordisco ||
+    nombreNorm.includes("embestida") ||
+    nombreNorm.includes("cornada") ||
+    nombreNorm.includes("pisada") ||
+    nombreNorm.includes("coletazo") ||
+    nombreNorm.includes("punetazo") ||
+    nombreNorm.includes("hidroariete") ||
+    nombreNorm.includes("abrazo") ||
+    nombreNorm.includes("constriccion") ||
+    nombreNorm.includes("latigazo") ||
+    nombreNorm.includes("salto") ||
+    nombreNorm.includes("vuelo") ||
+    nombreNorm.includes("galope") ||
+    nombreNorm.includes("casco") ||
+    nombreNorm.includes("toque") ||
+    nombreNorm.includes("golpe");
+
+  const esAtaqueMelee =
+    tipoNorm.includes("mele") || (!tipoNorm.includes("distancia") && !esEstadoPuro && esMeleePorNombre);
+
+  const esDistancia =
+    !esAtaqueMelee &&
+    (tipoNorm.includes("distancia") ||
+      nombreNorm.includes("disparo") ||
+      nombreNorm.includes("aliento") ||
+      nombreNorm.includes("rafaga") ||
+      nombreNorm.includes("descarga") ||
+      nombreNorm.includes("corriente") ||
+      nombreNorm.includes("llama viva") ||
+      nombreNorm.includes("vapor") ||
+      nombreNorm.includes("lamento") ||
+      nombreNorm.includes("tsunami") ||
+      nombreNorm.includes("marejada") ||
+      nombreNorm.includes("voragine") ||
+      nombreNorm.includes("tormenta") ||
+      nombreNorm.includes("espiral") ||
+      nombreNorm.includes("erupcion") ||
+      nombreNorm.includes("piroclasma") ||
+      nombreNorm.includes("ventisca") ||
+      nombreNorm.includes("glaciacion") ||
+      nombreNorm.includes("relampago"));
+
+  const esHechizoDirectoSinProyectil =
+    nombreNorm.includes("bramido") ||
+    nombreNorm.includes("alarido") ||
+    nombreNorm.includes("destello") ||
+    nombreNorm.includes("mirada") ||
+    nombreNorm.includes("vortice") ||
+    nombreNorm.includes("foso") ||
+    nombreNorm.includes("terremoto") ||
+    nombreNorm.includes("telarana mortal") ||
+    nombreNorm.includes("furia silvestre");
+
+  // 2. Movimiento Insignia (Slot 4 / 100% Resonancia): clímax elemental congruente con si es melé o a distancia
   if (esInsignia) {
     // Caso emblemático legendario: Cataclismo de Magma y Escarcha (fuego + hielo simultáneos)
     if (nombreNorm.includes("magma y escarcha") || efecto === "DEVASTACION_LEGENDARIA") {
@@ -314,10 +399,66 @@ export function resolverVfxAtaque(entrada: EntradaResolucionAtaque): PlanVfxAtaq
       };
     }
 
+    // Terremoto Arcano (Gólem de Granito): sismo real + estallido sacro sin proyectil genérico
+    if (nombreNorm.includes("terremoto") || (EFECTOS_SISMICO.has(efecto) && elemento === "luz")) {
+      return {
+        proyectil: null,
+        impacto: {
+          clave: "quake",
+          ancla: "pies",
+          velocidad: 1.85,
+          precalentamiento: 0.16,
+          duracionMs: 1080,
+          light: 1.1,
+        },
+        impactoExtra: {
+          clave: "smite",
+          ancla: "pies",
+          velocidad: 1.9,
+          precalentamiento: 0.24,
+          duracionMs: 920,
+          light: 1.1,
+        },
+        sobreLanzador: false,
+        intensidadClimax: "INSIGNIA",
+      };
+    }
+
+    const proyectilInsignia =
+      esAtaqueMelee || esHechizoDirectoSinProyectil
+        ? null
+        : construirProyectilPorElemento(elemento, 285);
+
     switch (elemento) {
       case "fuego":
+        if (esAtaqueMelee) {
+          return {
+            proyectil: null,
+            impacto: {
+              clave: esZarpazoOMordisco ? "claw-swipe" : "blunt-hit",
+              ancla: "centro",
+              velocidad: 1.3,
+              precalentamiento: 0.02,
+              duracionMs: 740,
+              palette: PALETAS_ELEMENTALES_VFX.fuego,
+              espejarSegunDireccion: esZarpazoOMordisco,
+              light: 1.15,
+            },
+            impactoExtra: {
+              clave: "flame-pillar",
+              ancla: "pies",
+              velocidad: 2.0,
+              precalentamiento: 0.24,
+              duracionMs: 980,
+              light: 1.1,
+              opcionesExtra: { height: 76 },
+            },
+            sobreLanzador: false,
+            intensidadClimax: "INSIGNIA",
+          };
+        }
         return {
-          proyectil: construirProyectilPorElemento("fuego", 290),
+          proyectil: proyectilInsignia,
           impacto: {
             clave: "meteor",
             ancla: "pies",
@@ -332,7 +473,7 @@ export function resolverVfxAtaque(entrada: EntradaResolucionAtaque): PlanVfxAtaq
         };
       case "agua":
         return {
-          proyectil: construirProyectilPorElemento("agua", 290),
+          proyectil: proyectilInsignia,
           impacto: {
             clave: "wave-crash",
             ancla: "pies",
@@ -346,8 +487,33 @@ export function resolverVfxAtaque(entrada: EntradaResolucionAtaque): PlanVfxAtaq
           intensidadClimax: "INSIGNIA",
         };
       case "hielo":
+        if (esAtaqueMelee && (esZarpazoOMordisco || esCorteEspada)) {
+          return {
+            proyectil: null,
+            impacto: {
+              clave: esCorteEspada ? "sword-slash" : "claw-swipe",
+              ancla: "centro",
+              velocidad: 1.3,
+              precalentamiento: 0.02,
+              duracionMs: 760,
+              palette: PALETAS_ELEMENTALES_VFX.hielo,
+              espejarSegunDireccion: true,
+              light: 1.15,
+            },
+            impactoExtra: {
+              clave: "frost-nova",
+              ancla: "pies",
+              velocidad: 1.95,
+              precalentamiento: 0.26,
+              duracionMs: 1020,
+              light: 1.1,
+            },
+            sobreLanzador: false,
+            intensidadClimax: "INSIGNIA",
+          };
+        }
         return {
-          proyectil: construirProyectilPorElemento("hielo", 280),
+          proyectil: proyectilInsignia,
           impacto: {
             clave: "frost-nova",
             ancla: "pies",
@@ -362,7 +528,7 @@ export function resolverVfxAtaque(entrada: EntradaResolucionAtaque): PlanVfxAtaq
         };
       case "rayo":
         return {
-          proyectil: construirProyectilPorElemento("rayo", 270),
+          proyectil: proyectilInsignia,
           impacto: {
             clave: "lightning-strike",
             ancla: "pies",
@@ -384,7 +550,7 @@ export function resolverVfxAtaque(entrada: EntradaResolucionAtaque): PlanVfxAtaq
         };
       case "natura":
         return {
-          proyectil: construirProyectilPorElemento("natura", 290),
+          proyectil: proyectilInsignia,
           impacto: EFECTOS_VENENO.has(efecto)
             ? {
                 clave: "acid-splash",
@@ -394,7 +560,7 @@ export function resolverVfxAtaque(entrada: EntradaResolucionAtaque): PlanVfxAtaq
                 duracionMs: 1050,
                 light: 1.05,
               }
-            : EFECTOS_SISMICO.has(efecto)
+            : EFECTOS_SISMICO.has(efecto) || nombreNorm.includes("embestida")
               ? {
                   clave: "quake",
                   ancla: "pies",
@@ -411,21 +577,58 @@ export function resolverVfxAtaque(entrada: EntradaResolucionAtaque): PlanVfxAtaq
                   duracionMs: 1050,
                   light: 1.05,
                 },
-          impactoExtra: extraCritico ?? {
-            clave: "mana-burst",
-            ancla: "centro",
-            velocidad: 1.6,
-            precalentamiento: 0.08,
-            duracionMs: 700,
-            palette: PALETAS_ELEMENTALES_VFX.natura,
-            light: 0.95,
-          },
+          impactoExtra:
+            esAtaqueMelee && esZarpazoOMordisco
+              ? {
+                  clave: "claw-swipe",
+                  ancla: "centro",
+                  velocidad: 1.3,
+                  precalentamiento: 0.02,
+                  duracionMs: 700,
+                  palette: PALETAS_ELEMENTALES_VFX.natura,
+                  espejarSegunDireccion: true,
+                  light: 1.05,
+                }
+              : extraCritico ?? {
+                  clave: "mana-burst",
+                  ancla: "centro",
+                  velocidad: 1.6,
+                  precalentamiento: 0.08,
+                  duracionMs: 700,
+                  palette: PALETAS_ELEMENTALES_VFX.natura,
+                  light: 0.95,
+                },
           sobreLanzador: false,
           intensidadClimax: "INSIGNIA",
         };
       case "sombra":
+        if (esAtaqueMelee && esCorteEspada) {
+          return {
+            proyectil: null,
+            impacto: {
+              clave: "sword-slash",
+              ancla: "centro",
+              velocidad: 1.3,
+              precalentamiento: 0.02,
+              duracionMs: 740,
+              palette: PALETAS_ELEMENTALES_VFX.sombra,
+              espejarSegunDireccion: true,
+              light: 1.15,
+            },
+            impactoExtra: {
+              clave: "dark-explosion",
+              ancla: "pies",
+              velocidad: 2.1,
+              precalentamiento: 0.65,
+              duracionMs: 1080,
+              light: 1.15,
+            },
+            sobreLanzador: false,
+            intensidadClimax: "INSIGNIA",
+          };
+        }
         return {
-          proyectil: construirProyectilPorElemento("sombra", 290),
+          proyectil: proyectilInsignia,
           impacto: {
             clave: "dark-explosion",
             ancla: "pies",
@@ -440,7 +643,7 @@ export function resolverVfxAtaque(entrada: EntradaResolucionAtaque): PlanVfxAtaq
         };
       case "luz":
         return {
-          proyectil: construirProyectilPorElemento("luz", 290),
+          proyectil: proyectilInsignia,
           impacto: {
             clave: "holy-pillar",
             ancla: "pies",
@@ -496,40 +699,9 @@ export function resolverVfxAtaque(entrada: EntradaResolucionAtaque): PlanVfxAtaq
     }
   }
 
-  // 3. Movimientos regulares (M1..M3)
-  const esDistancia =
-    tipoNorm.includes("distancia") ||
-    nombreNorm.includes("disparo") ||
-    nombreNorm.includes("aliento") ||
-    nombreNorm.includes("rafaga") ||
-    nombreNorm.includes("descarga") ||
-    nombreNorm.includes("corriente") ||
-    nombreNorm.includes("llama viva") ||
-    nombreNorm.includes("vapor") ||
-    nombreNorm.includes("vortice") ||
-    nombreNorm.includes("destello") ||
-    nombreNorm.includes("lamento");
-
-  const esCorteEspada =
-    nombreNorm.includes("espada") ||
-    nombreNorm.includes("tajo") ||
-    nombreNorm.includes("cuchill") ||
-    nombreNorm.includes("desgarro") ||
-    nombreNorm.includes("segador");
-
-  const esZarpazoOMordisco =
-    nombreNorm.includes("zarp") ||
-    nombreNorm.includes("garra") ||
-    nombreNorm.includes("mord") ||
-    nombreNorm.includes("dentell") ||
-    nombreNorm.includes("colmillo") ||
-    nombreNorm.includes("picot") ||
-    nombreNorm.includes("picad") ||
-    nombreNorm.includes("aguij") ||
-    nombreNorm.includes("pinza");
-
+  // 3. Movimientos regulares (M1..M3): solo proyectil en ataques a distancia genuinos
   const proyectil =
-    esDistancia || (elemento !== "fisico" && !esCorteEspada && !esZarpazoOMordisco && (entrada.slot ?? 1) >= 2)
+    esDistancia && !esHechizoDirectoSinProyectil
       ? construirProyectilPorElemento(elemento, 260)
       : null;
 
@@ -537,15 +709,65 @@ export function resolverVfxAtaque(entrada: EntradaResolucionAtaque): PlanVfxAtaq
   if (EFECTOS_VENENO.has(efecto)) {
     return {
       proyectil,
+      impacto: esAtaqueMelee
+        ? {
+            clave: "claw-swipe",
+            ancla: "centro",
+            velocidad: 1.35,
+            precalentamiento: 0.02,
+            duracionMs: 660,
+            palette: PALETAS_ELEMENTALES_VFX.natura,
+            espejarSegunDireccion: true,
+            light: 1.0,
+          }
+        : {
+            clave: "acid-splash",
+            ancla: "pies",
+            velocidad: 1.8,
+            precalentamiento: 0.1,
+            duracionMs: 840,
+            light: 1.0,
+          },
+      impactoExtra: esAtaqueMelee
+        ? {
+            clave: "acid-splash",
+            ancla: "pies",
+            velocidad: 1.9,
+            precalentamiento: 0.12,
+            duracionMs: 760,
+            light: 0.9,
+          }
+        : extraCritico,
+      sobreLanzador: false,
+      intensidadClimax: esDevastador ? "ALTA" : "NORMAL",
+    };
+  }
+
+  // Desgarros y heridas sangrantes (Quimera: Zarpazo de León, Tiburón: Embestida Salina)
+  if (EFECTOS_SANGRADO.has(efecto)) {
+    return {
+      proyectil: null,
       impacto: {
-        clave: "acid-splash",
-        ancla: "pies",
-        velocidad: 1.8,
-        precalentamiento: 0.1,
-        duracionMs: 880,
-        light: 1.0,
+        clave: "claw-swipe",
+        ancla: "centro",
+        velocidad: 1.35,
+        precalentamiento: 0.02,
+        duracionMs: 700,
+        palette: PALETA_SANGRADO,
+        espejarSegunDireccion: true,
+        light: 1.1,
       },
-      impactoExtra: extraCritico,
+      impactoExtra:
+        elemento === "agua"
+          ? {
+              clave: "splash",
+              ancla: "pies",
+              velocidad: 1.9,
+              precalentamiento: 0.1,
+              duracionMs: 680,
+              light: 0.9,
+            }
+          : extraCritico,
       sobreLanzador: false,
       intensidadClimax: esDevastador ? "ALTA" : "NORMAL",
     };
@@ -591,19 +813,23 @@ export function resolverVfxAtaque(entrada: EntradaResolucionAtaque): PlanVfxAtaq
     };
   }
 
-  // Ataques melé con afinidad elemental (ej. Garra Congelada, Zarpazo Flamígero, Mordisco Magmático)
-  if (!esDistancia && (esCorteEspada || esZarpazoOMordisco)) {
-    const claveCorte: ClaveEfectoPixelFx = esCorteEspada ? "sword-slash" : "claw-swipe";
+  // Todos los ataques cuerpo a cuerpo con afinidad elemental (M1..M3): golpe físico teñido + destello elemental (cero orbes)
+  if (esAtaqueMelee) {
+    const claveGolpe: ClaveEfectoPixelFx = esCorteEspada
+      ? "sword-slash"
+      : esZarpazoOMordisco
+        ? "claw-swipe"
+        : "blunt-hit";
     return {
       proyectil: null,
       impacto: {
-        clave: claveCorte,
+        clave: claveGolpe,
         ancla: "centro",
         velocidad: 1.35,
         precalentamiento: 0.02,
         duracionMs: 680,
         palette: PALETAS_ELEMENTALES_VFX[elemento],
-        espejarSegunDireccion: true,
+        espejarSegunDireccion: claveGolpe !== "blunt-hit",
         light: 1.05,
       },
       impactoExtra: extraCritico ?? impactoElementalSecundario(elemento),
@@ -612,7 +838,7 @@ export function resolverVfxAtaque(entrada: EntradaResolucionAtaque): PlanVfxAtaq
     };
   }
 
-  // Ataques elementales puros / a distancia por cada uno de los 7 elementos mágicos
+  // Ataques elementales puros / a distancia / estados directos por afinidad
   const impactoElem = impactoElementalPrincipal(elemento, nombreNorm);
   return {
     proyectil,
@@ -724,18 +950,30 @@ function impactoElementalSecundario(elemento: ElementoVfx): EspecificacionEfecto
 }
 
 /**
- * Mapea los 6 estados alterados persistentes del motor autoritativo a efectos en bucle sin actor dummy.
+ * Mapea los 12 estados alterados persistentes del motor autoritativo a efectos perimetrales congruentes.
  */
 export function resolverVfxEstado(codigo: CodigoEstado): EspecificacionEstadoVfx {
   switch (codigo) {
     case "QUEMADURA":
       return { clave: "quemadura-brasas", ancla: "pies", velocidad: 1.0, light: 0.72 };
     case "VENENO":
-      return { clave: "poison-cloud", ancla: "pies", velocidad: 1.0, light: 0.55 };
+      return { clave: "veneno-burbujas", ancla: "pies", velocidad: 1.0, light: 0.65 };
+    case "SANGRADO":
+      return { clave: "sangrado-corte", ancla: "centro", velocidad: 1.05, light: 0.7 };
+    case "MALDICION":
+      return { clave: "maldicion-sombra", ancla: "pies", velocidad: 1.0, light: 0.72 };
     case "ESCARCHA":
       return { clave: "escarcha-aura", ancla: "pies", velocidad: 1.0, light: 0.7 };
     case "PARALISIS":
       return { clave: "paralisis-estatica", ancla: "centro", velocidad: 1.1, light: 0.82 };
+    case "ATURDIMIENTO":
+      return { clave: "aturdimiento-estrellas", ancla: "centro", velocidad: 1.0, light: 0.75 };
+    case "ENREDO":
+      return { clave: "enredo-atadura", ancla: "pies", velocidad: 1.0, light: 0.65 };
+    case "MIEDO":
+      return { clave: "miedo-aura", ancla: "centro", velocidad: 1.05, light: 0.7 };
+    case "CEGUERA":
+      return { clave: "ceguera-bruma", ancla: "centro", velocidad: 1.0, light: 0.7 };
     case "PETRIFICACION":
       return {
         clave: "rune-circle",
@@ -752,6 +990,55 @@ export function resolverVfxEstado(codigo: CodigoEstado): EspecificacionEstadoVfx
         velocidad: 0.95,
         palette: PALETA_ESCUDO,
         light: 0.8,
+      };
+  }
+}
+
+/**
+ * Efecto transitorio de pulso cuando un estado DoT inflige daño al final de la ronda.
+ */
+export function resolverVfxPulsoDot(codigo: CodigoEstado): EspecificacionEfectoVfx {
+  switch (codigo) {
+    case "QUEMADURA":
+      return {
+        clave: "mana-burst",
+        ancla: "centro",
+        velocidad: 1.65,
+        precalentamiento: 0.06,
+        duracionMs: 520,
+        palette: PALETAS_ELEMENTALES_VFX.fuego,
+        light: 0.9,
+      };
+    case "SANGRADO":
+      return {
+        clave: "claw-swipe",
+        ancla: "centro",
+        velocidad: 1.5,
+        precalentamiento: 0.02,
+        duracionMs: 480,
+        palette: PALETA_SANGRADO,
+        light: 0.95,
+      };
+    case "MALDICION":
+      return {
+        clave: "mana-burst",
+        ancla: "centro",
+        velocidad: 1.6,
+        precalentamiento: 0.06,
+        duracionMs: 540,
+        palette: PALETAS_ELEMENTALES_VFX.sombra,
+        light: 0.9,
+      };
+    case "VENENO":
+    default:
+      return {
+        clave: "mana-burst",
+        ancla: "centro",
+        velocidad: 1.6,
+        precalentamiento: 0.06,
+        duracionMs: 520,
+        palette: PALETAS_ELEMENTALES_VFX.natura,
+        light: 0.85,
       };
   }
 }

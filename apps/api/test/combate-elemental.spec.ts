@@ -696,17 +696,39 @@ describe('Motor de Combate Táctico y Afinidades Elementales (Subfase 10k)', () 
       assert.ok(res.hpRestanteAliada > 20, 'La purificación debe restaurar salud vital');
     });
 
-    it('Cobertura de EFECTO_A_ESTADO: IGNICION aplica QUEMADURA, ENREDO aplica PARALISIS y ESPINAS aplica BASTION', () => {
+    it('Cobertura de EFECTO_A_ESTADO: IGNICION aplica QUEMADURA, DESGARRO aplica SANGRADO, CONDENA aplica MALDICION y MIEDO aplica MIEDO (Subfase 10z)', () => {
       const aliadaFuego = crearAliada({
-        movimientos: [{ nombre: 'Llama Viva', poder: 15, tipoAccion: 'Ataque melé', efecto: 'IGNICION' }],
+        movimientos: [
+          { nombre: 'Llama Viva', poder: 15, tipoAccion: 'Ataque melé', efecto: 'IGNICION', elemento: 'fuego' },
+          { nombre: 'Zarpazo de León', poder: 20, tipoAccion: 'Ataque melé', efecto: 'DESGARRO', elemento: 'fisico' },
+          { nombre: 'Lamento de Cenizas', poder: 22, tipoAccion: 'Ataque a distancia', efecto: 'CONDENA', elemento: 'sombra' },
+          { nombre: 'Bramido Polar', poder: 16, tipoAccion: 'Estado', efecto: 'MIEDO', elemento: 'hielo' },
+        ],
       });
-      const rival = crearRival();
-      // Tiradas: variación jugador (0.5), tirada estado aliada (0.1 < 0.5 -> aplica), índice rival (0.0), variación rival (0.5)
-      const gen = new GeneradorAleatorioFijo([0.5, 0.1, 0.0, 0.5]);
-      const res = resolverRonda(aliadaFuego, rival, estadoVacio('aliada-1'), { indiceMovimiento: 0 }, gen);
+      const rival = crearRival({ hpActual: 200, hpMaximo: 200 });
 
-      assert.strictEqual(res.accionJugador?.estadoAplicado, 'QUEMADURA');
-      assert.ok(res.estadoBatalla.rival.estados.some((e) => e.codigo === 'QUEMADURA'));
+      const resQuema = resolverRonda(aliadaFuego, rival, estadoVacio('aliada-1'), { indiceMovimiento: 0 }, new GeneradorAleatorioFijo([0.5, 0.1, 0.0, 0.5]));
+      assert.strictEqual(resQuema.accionJugador?.estadoAplicado, 'QUEMADURA');
+
+      // Quimera Tricéfala: DESGARRO aplica SANGRADO (DoT 7%), nunca VENENO
+      const resDesgarro = resolverRonda(aliadaFuego, rival, estadoVacio('aliada-1'), { indiceMovimiento: 1 }, new GeneradorAleatorioFijo([0.5, 0.1, 0.0, 0.5]));
+      assert.strictEqual(resDesgarro.accionJugador?.estadoAplicado, 'SANGRADO');
+      assert.ok(resDesgarro.estadoBatalla.rival.estados.some((e) => e.codigo === 'SANGRADO'));
+      assert.strictEqual(calcularDot('SANGRADO', 100), 7);
+
+      // CONDENA aplica MALDICION (DoT 7%), nunca VENENO
+      const resCondena = resolverRonda(aliadaFuego, rival, estadoVacio('aliada-1'), { indiceMovimiento: 2 }, new GeneradorAleatorioFijo([0.5, 0.1, 0.0, 0.5]));
+      assert.strictEqual(resCondena.accionJugador?.estadoAplicado, 'MALDICION');
+      assert.strictEqual(calcularDot('MALDICION', 100), 7);
+
+      // MIEDO aplica MIEDO (nunca PARALISIS eléctrica) y ENREDO/STUN/CEGUERA mapean a sus estados propios
+      assert.strictEqual(EFECTO_A_ESTADO.MIEDO, 'MIEDO');
+      assert.strictEqual(EFECTO_A_ESTADO.TERROR, 'MIEDO');
+      assert.strictEqual(EFECTO_A_ESTADO.CEGUERA, 'CEGUERA');
+      assert.strictEqual(EFECTO_A_ESTADO.CONFUSION, 'CEGUERA');
+      assert.strictEqual(EFECTO_A_ESTADO.STUN, 'ATURDIMIENTO');
+      assert.strictEqual(EFECTO_A_ESTADO.ENREDO, 'ENREDO');
+      assert.strictEqual('DISTANCIA' in EFECTO_A_ESTADO, false);
     });
 
     it('Cobertura de efectos directos: VEL_UP otorga +15% Resonancia táctica y bonus de aceleración', () => {
@@ -733,6 +755,7 @@ describe('Motor de Combate Táctico y Afinidades Elementales (Subfase 10k)', () 
         'CRITICO',
         'EJECUCION',
         'EMPUJE',
+        'DISTANCIA',
         'ATQ_UP',
         'DEF_DOWN',
         'ATQ_DOWN',

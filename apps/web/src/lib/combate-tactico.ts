@@ -144,8 +144,12 @@ export function construirSlotsTacticos(
 export type IconoEstadoLucide =
   | "Flame"
   | "Skull"
+  | "Droplets"
+  | "Ghost"
   | "Snowflake"
   | "Zap"
+  | "Sparkles"
+  | "EyeOff"
   | "ShieldAlert"
   | "Shield";
 
@@ -162,8 +166,14 @@ export interface DescripcionEstado {
 export const ESTILOS_ESTADO: Record<CodigoEstado, string> = {
   QUEMADURA: "border-red-500/80 text-red-400 bg-red-500/15",
   VENENO: "border-emerald-500/80 text-emerald-400 bg-emerald-500/15",
+  SANGRADO: "border-rose-500/85 text-rose-300 bg-rose-600/20",
+  MALDICION: "border-purple-500/85 text-purple-300 bg-purple-600/20",
   ESCARCHA: "border-cyan-500/80 text-cyan-400 bg-cyan-500/15",
   PARALISIS: "border-amber-400/80 text-amber-300 bg-amber-400/15",
+  ATURDIMIENTO: "border-yellow-400/80 text-yellow-200 bg-yellow-500/20",
+  ENREDO: "border-lime-500/80 text-lime-300 bg-lime-600/20",
+  MIEDO: "border-indigo-400/85 text-indigo-200 bg-indigo-600/20",
+  CEGUERA: "border-slate-400/85 text-slate-200 bg-slate-600/25",
   PETRIFICACION: "border-stone-400/80 text-stone-300 bg-stone-500/25",
   BASTION: "border-blue-400/80 text-blue-300 bg-blue-500/15",
 };
@@ -174,27 +184,57 @@ const DESCRIPCIONES_BASE_ESTADO: Record<
 > = {
   QUEMADURA: {
     icono: "Flame",
-    descripcion: "Daño ígneo residual al final de cada ronda",
+    descripcion: "Daño ígneo residual al final de cada ronda (8% HP)",
     claseEstilo: ESTILOS_ESTADO.QUEMADURA,
   },
   VENENO: {
     icono: "Skull",
-    descripcion: "Daño tóxico continuo al final de cada ronda",
+    descripcion: "Daño tóxico continuo al final de cada ronda (6% HP)",
     claseEstilo: ESTILOS_ESTADO.VENENO,
+  },
+  SANGRADO: {
+    icono: "Droplets",
+    descripcion: "Hemorragia por desgarro al final de cada ronda (7% HP)",
+    claseEstilo: ESTILOS_ESTADO.SANGRADO,
+  },
+  MALDICION: {
+    icono: "Ghost",
+    descripcion: "Condena umbría que drena vitalidad cada ronda (7% HP)",
+    claseEstilo: ESTILOS_ESTADO.MALDICION,
   },
   ESCARCHA: {
     icono: "Snowflake",
-    descripcion: "Ralentiza el tiempo de reacción y entumece al portador",
+    descripcion: "Reduce la velocidad a la mitad y entumece al portador",
     claseEstilo: ESTILOS_ESTADO.ESCARCHA,
   },
   PARALISIS: {
     icono: "Zap",
-    descripcion: "Descargas que provocan riesgo de perder el turno de acción",
+    descripcion: "Descargas eléctricas con riesgo de perder el turno (25%)",
     claseEstilo: ESTILOS_ESTADO.PARALISIS,
+  },
+  ATURDIMIENTO: {
+    icono: "Sparkles",
+    descripcion: "Conmoción física con riesgo de perder el turno (25%)",
+    claseEstilo: ESTILOS_ESTADO.ATURDIMIENTO,
+  },
+  ENREDO: {
+    icono: "ShieldAlert",
+    descripcion: "Atadura que reduce velocidad a la mitad y frena ataques (20%)",
+    claseEstilo: ESTILOS_ESTADO.ENREDO,
+  },
+  MIEDO: {
+    icono: "Ghost",
+    descripcion: "Reduce el daño causado (-20%) y puede hacer vacilar el turno",
+    claseEstilo: ESTILOS_ESTADO.MIEDO,
+  },
+  CEGUERA: {
+    icono: "EyeOff",
+    descripcion: "Desorientación sensorial con riesgo de fallar el ataque (25%)",
+    claseEstilo: ESTILOS_ESTADO.CEGUERA,
   },
   PETRIFICACION: {
     icono: "ShieldAlert",
-    descripcion: "Endurecimiento pétreo severo que bloquea movimientos",
+    descripcion: "Endurecimiento pétreo que bloquea acciones (+50% Defensa)",
     claseEstilo: ESTILOS_ESTADO.PETRIFICACION,
   },
   BASTION: {

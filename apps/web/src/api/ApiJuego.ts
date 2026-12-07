@@ -194,8 +194,14 @@ export interface RespuestaViajar {
 export type CodigoEstado =
   | "QUEMADURA"
   | "VENENO"
+  | "SANGRADO"
+  | "MALDICION"
   | "ESCARCHA"
   | "PARALISIS"
+  | "ATURDIMIENTO"
+  | "ENREDO"
+  | "MIEDO"
+  | "CEGUERA"
   | "PETRIFICACION"
   | "BASTION";
 

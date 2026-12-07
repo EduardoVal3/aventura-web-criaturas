@@ -15,6 +15,8 @@ export const ELEMENTOS = [
   'fuego',
   'agua',
   'natura',
+  'hielo',
+  'rayo',
   'sombra',
   'luz',
 ] as const;
@@ -24,8 +26,8 @@ export type Elemento = (typeof ELEMENTOS)[number];
 export type EtiquetaEfectividad = 'VENTAJA' | 'NEUTRAL' | 'DESVENTAJA';
 
 /**
- * Matriz inmutable de afinidades elementales (§3.1).
- * Fila = atacante; Columna = defensor.
+ * Matriz inmutable 8x8 de afinidades elementales (§3.1, Subfase 10w).
+ * Fila = elemento del ataque; Columna = afinidad defensora.
  * Valores: ventaja 1.5x, desventaja 0.75x, neutral 1.0x.
  */
 const MATRIZ_AFINIDADES_BASE: Record<Elemento, Record<Elemento, number>> = {
@@ -34,6 +36,8 @@ const MATRIZ_AFINIDADES_BASE: Record<Elemento, Record<Elemento, number>> = {
     fuego: 1.0,
     agua: 1.0,
     natura: 1.0,
+    hielo: 1.0,
+    rayo: 1.0,
     sombra: 1.0,
     luz: 1.0,
   },
@@ -42,6 +46,8 @@ const MATRIZ_AFINIDADES_BASE: Record<Elemento, Record<Elemento, number>> = {
     fuego: 0.75,
     agua: 0.75,
     natura: 1.5,
+    hielo: 1.5,
+    rayo: 1.0,
     sombra: 1.0,
     luz: 1.0,
   },
@@ -50,6 +56,8 @@ const MATRIZ_AFINIDADES_BASE: Record<Elemento, Record<Elemento, number>> = {
     fuego: 1.5,
     agua: 0.75,
     natura: 0.75,
+    hielo: 1.0,
+    rayo: 1.0,
     sombra: 1.0,
     luz: 1.0,
   },
@@ -58,6 +66,28 @@ const MATRIZ_AFINIDADES_BASE: Record<Elemento, Record<Elemento, number>> = {
     fuego: 0.75,
     agua: 1.5,
     natura: 0.75,
+    hielo: 1.0,
+    rayo: 1.5,
+    sombra: 1.0,
+    luz: 1.0,
+  },
+  hielo: {
+    fisico: 1.0,
+    fuego: 0.75,
+    agua: 0.75,
+    natura: 1.5,
+    hielo: 0.75,
+    rayo: 1.5,
+    sombra: 1.0,
+    luz: 1.0,
+  },
+  rayo: {
+    fisico: 1.0,
+    fuego: 1.0,
+    agua: 1.5,
+    natura: 0.75,
+    hielo: 1.5,
+    rayo: 0.75,
     sombra: 1.0,
     luz: 1.0,
   },
@@ -66,6 +96,8 @@ const MATRIZ_AFINIDADES_BASE: Record<Elemento, Record<Elemento, number>> = {
     fuego: 1.0,
     agua: 1.0,
     natura: 1.0,
+    hielo: 1.0,
+    rayo: 1.0,
     sombra: 0.75,
     luz: 1.5,
   },
@@ -74,6 +106,8 @@ const MATRIZ_AFINIDADES_BASE: Record<Elemento, Record<Elemento, number>> = {
     fuego: 1.0,
     agua: 1.0,
     natura: 1.0,
+    hielo: 1.0,
+    rayo: 1.0,
     sombra: 1.5,
     luz: 0.75,
   },
@@ -92,12 +126,7 @@ export const TABLA_AFINIDADES: Readonly<
   Record<Elemento, Readonly<Record<Elemento, number>>>
 > = congelarMatriz(MATRIZ_AFINIDADES_BASE);
 
-/**
- * Obtiene el multiplicador de afinidad entre el elemento atacante y el defensor.
- * Si alguno es desconocido o nulo, asume neutralidad (1.0).
- */
-// simplificacion: elemento no reconocido o indefinido asume factor neutro 1.0 por compatibilidad con datos legados y mocks.
-export function multiplicadorAfinidad(
+function multiplicadorSimple(
   atacante?: string | null,
   defensor?: string | null,
 ): number {
@@ -105,6 +134,28 @@ export function multiplicadorAfinidad(
   const fila = (TABLA_AFINIDADES as Record<string, Record<string, number>>)[atacante];
   if (!fila) return 1.0;
   return fila[defensor] ?? 1.0;
+}
+
+/**
+ * Obtiene el multiplicador de afinidad entre el elemento del ataque y una o dos afinidades defensoras.
+ * Si hay doble afinidad: 1.5 x 1.5 = 2.25, 0.75 x 0.75 = 0.5625, y 1.5 x 0.75 se cancelan a 1.0 (neutral).
+ * Si algún elemento es desconocido o nulo, asume neutralidad (1.0).
+ */
+// simplificacion: elemento no reconocido o indefinido asume factor neutro 1.0 por compatibilidad con datos legados y mocks; ventaja+resistencia en doble afinidad se cancelan exactamente a 1.0 para evitar un 1.125 ambiguo.
+export function multiplicadorAfinidad(
+  atacante?: string | null,
+  defensor?: string | null,
+  defensorSecundario?: string | null,
+): number {
+  const m1 = multiplicadorSimple(atacante, defensor);
+  if (!defensorSecundario || defensorSecundario === defensor) {
+    return m1;
+  }
+  const m2 = multiplicadorSimple(atacante, defensorSecundario);
+  if ((m1 > 1.0 && m2 < 1.0) || (m1 < 1.0 && m2 > 1.0)) {
+    return 1.0;
+  }
+  return m1 * m2;
 }
 
 /**
@@ -157,8 +208,13 @@ export function calcularDanoElemental(
   factorVariacion: number = 1.0,
   elementoAtacante?: Elemento | string | null,
   elementoDefensor?: Elemento | string | null,
+  elementoDefensorSecundario?: Elemento | string | null,
 ): number {
-  const m = multiplicadorAfinidad(elementoAtacante, elementoDefensor);
+  const m = multiplicadorAfinidad(
+    elementoAtacante,
+    elementoDefensor,
+    elementoDefensorSecundario,
+  );
   return calcularDano(ataque, defensa, poder, nivel, factorVariacion * m);
 }
 
@@ -671,6 +727,7 @@ export interface MovimientoCombatiente {
   tipoAccion: string;
   slot?: number;
   efecto?: string | null;
+  elemento?: string | null;
 }
 
 export interface Combatiente {
@@ -683,6 +740,7 @@ export interface Combatiente {
   hpActual: number;
   hpMaximo: number;
   elemento?: string | null;
+  elementoSecundario?: string | null;
   movimientos: MovimientoCombatiente[];
 }
 
@@ -698,18 +756,21 @@ export function construirCombatiente(criatura: any, defectoNombre: string): Comb
     hpActual: criatura?.hpActual ?? 10,
     hpMaximo: criatura?.hpMaximo ?? 10,
     elemento: criatura?.especie?.elemento ?? 'fisico',
+    elementoSecundario: criatura?.especie?.elementoSecundario ?? null,
     movimientos: movimientos.map((m: any) => ({
       nombre: m.nombre,
       poder: m.poder ?? 10,
       tipoAccion: m.tipoAccion ?? 'Ataque melé',
       slot: m.slot,
       efecto: m.efecto,
+      elemento: m.elemento ?? null,
     })),
   };
 }
 
 export interface AccionResultado {
   movimiento: string;
+  elementoMovimiento?: string;
   danoCausado: number;
   hpRestanteRival: number;
   efectividad: EtiquetaEfectividad;
@@ -840,8 +901,13 @@ export function resolverRonda(
     const tiradaVariacion = obtenerAleatorio(generador);
     const factorVariacion = 0.85 + 0.3 * tiradaVariacion;
 
-    // 4. Daño y absorción
-    const multAfinidad = multiplicadorAfinidad(aliada.elemento, rival.elemento);
+    // 4. Daño y absorción (usa el elemento propio del movimiento contra ambas afinidades defensoras)
+    const elementoAtaque = mov.elemento ?? aliada.elemento ?? 'fisico';
+    const multAfinidad = multiplicadorAfinidad(
+      elementoAtaque,
+      rival.elemento,
+      rival.elementoSecundario,
+    );
     const efectividad = etiquetaEfectividad(multAfinidad);
     if (efectividad === 'VENTAJA') golpeJugadorConVentaja = true;
 
@@ -984,6 +1050,7 @@ export function resolverRonda(
 
     accionJugadorResultado = {
       movimiento: mov.nombre,
+      elementoMovimiento: elementoAtaque,
       danoCausado: danoBase,
       hpRestanteRival: hpRival,
       efectividad,
@@ -1002,7 +1069,9 @@ export function resolverRonda(
     if (esDefDown) msg += ` ¡Defensa rival vulnerada!`;
     if (esAtqDown) msg += ` (Ataque con impacto reducido)`;
     if (esVelUp) msg += ` ¡Aceleración de reflejos!`;
-    if (efectividad === 'VENTAJA') msg += ` ¡Fue muy efectivo!`;
+    if (multAfinidad >= 2.0) msg += ` ¡Fue DEVASTADOR (x2.25)!`;
+    else if (efectividad === 'VENTAJA') msg += ` ¡Fue muy efectivo!`;
+    else if (multAfinidad <= 0.6) msg += ` Apenas surtió efecto (x0.56)...`;
     else if (efectividad === 'DESVENTAJA') msg += ` No fue muy efectivo...`;
     if (danoAbsorbido > 0) msg += ` (El escudo absorbió ${danoAbsorbido} de daño)`;
     if (estadoAplicado) {
@@ -1091,8 +1160,13 @@ export function resolverRonda(
     const tiradaVariacion = obtenerAleatorio(generador);
     const factorVariacion = 0.85 + 0.3 * tiradaVariacion;
 
-    // 4. Daño y absorción
-    const multAfinidad = multiplicadorAfinidad(rival.elemento, aliada.elemento);
+    // 4. Daño y absorción (usa el elemento propio del movimiento rival contra ambas afinidades aliadas)
+    const elementoAtaqueRival = mov.elemento ?? rival.elemento ?? 'fisico';
+    const multAfinidad = multiplicadorAfinidad(
+      elementoAtaqueRival,
+      aliada.elemento,
+      aliada.elementoSecundario,
+    );
     const efectividad = etiquetaEfectividad(multAfinidad);
 
     // Modificadores tácticos autoritativos según efecto del movimiento del rival
@@ -1211,6 +1285,7 @@ export function resolverRonda(
 
     accionRivalResultado = {
       movimiento: mov.nombre,
+      elementoMovimiento: elementoAtaqueRival,
       danoCausado: danoBase,
       hpRestanteRival: hpAliada,
       efectividad,
@@ -1229,7 +1304,9 @@ export function resolverRonda(
     if (esDefDown) msg += ` ¡Defensa aliada vulnerada!`;
     if (esAtqDown) msg += ` (Ataque rival con impacto reducido)`;
     if (esVelUp) msg += ` ¡Aceleración de reflejos!`;
-    if (efectividad === 'VENTAJA') msg += ` ¡Fue muy efectivo!`;
+    if (multAfinidad >= 2.0) msg += ` ¡Fue DEVASTADOR (x2.25)!`;
+    else if (efectividad === 'VENTAJA') msg += ` ¡Fue muy efectivo!`;
+    else if (multAfinidad <= 0.6) msg += ` Apenas surtió efecto (x0.56)...`;
     else if (efectividad === 'DESVENTAJA') msg += ` No fue muy efectivo...`;
     if (danoAbsorbido > 0) msg += ` (El escudo absorbió ${danoAbsorbido} de daño)`;
     if (estadoAplicado) {

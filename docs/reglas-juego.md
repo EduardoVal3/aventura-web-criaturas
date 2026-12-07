@@ -62,7 +62,7 @@ Determina el daño infligido a los puntos de golpe del defensor al impactar un m
   - $\text{defensaEfectiva}$ (Defensor): $[1, 375]$ ($\lfloor \text{defensa} \times 1.50 \rfloor$ si sufre `PETRIFICACION`, sino $\text{defensa}$).
   - $\text{poder}$ (Movimiento): $[5, 80]$.
   - $\text{nivel}$ (Atacante): $[1, 50]$.
-  - $F_{\text{afinidad}}$: Multiplicador de ventaja elemental ($1.5$ ventaja, $0.75$ desventaja, $1.0$ neutral).
+  - $F_{\text{afinidad}}$: Multiplicador de ventaja elemental compuesto ($2.25$ doble ventaja, $1.5$ ventaja, $1.0$ neutral o cancelación, $0.75$ desventaja, $0.5625$ doble desventaja), calculado en servidor a partir del **elemento propio del movimiento** contra las afinidades (primaria y secundaria opcional) de la criatura defensora.
 - **Fórmula:**
   $$\text{danoBruto} = \left( \frac{\text{ataque}}{\max(1, \text{defensaEfectiva})} \times \text{poder} \times 0.8 \right) + (\text{nivel} \times 0.5)$$
   $$\text{factorVariacion} = 0.85 + 0.30 \times r, \quad r \sim \mathcal{U}[0, 1) \quad (\pm 15\,\% \text{ de variación estocástica})$$
@@ -207,17 +207,24 @@ Para erradicar la ambigüedad del término `"Nivel sugerido"` presente en fases 
 - **Reinicio:** Al completarse la ejecución del movimiento insignia, la resonancia de la criatura aliada se reinicia inmediatamente a $0\,\%$ sin acumular ganancias en dicha ronda.
 - **Restricción rival:** La criatura rival nunca sortea ni ejecuta el slot 4 en sus turnos regulares.
 
-### 2.10 Matriz inmutable de afinidades elementales (Subfase 10k)
-Rige las interacciones elementales entre el tipo del movimiento atacante y la afinidad de la criatura defensora:
+### 2.10 Matriz inmutable de afinidades elementales y doble afinidad (Subfases 10k y 10w)
+Rige las interacciones elementales entre el **elemento propio del movimiento atacante** y cada afinidad de la criatura defensora (matriz inmutable $8\times 8$ con `64` celdas: `11` ventajas $1.5\times$, `13` desventajas $0.75\times$ y `40` neutrales $1.0\times$):
 
-| Atacante \ Defensor | Físico | Fuego | Agua | Natura | Sombra | Luz |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Físico** | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ |
-| **Fuego** | $1.0\times$ | $0.75\times$ | $0.75\times$ | **$1.5\times$** | $1.0\times$ | $1.0\times$ |
-| **Agua** | $1.0\times$ | **$1.5\times$** | $0.75\times$ | $0.75\times$ | $1.0\times$ | $1.0\times$ |
-| **Natura** | $1.0\times$ | $0.75\times$ | **$1.5\times$** | $0.75\times$ | $1.0\times$ | $1.0\times$ |
-| **Sombra** | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | $0.75\times$ | **$1.5\times$** |
-| **Luz** | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | **$1.5\times$** | $0.75\times$ |
+| Atacante \ Defensor | Físico | Fuego | Agua | Natura | Hielo | Rayo | Sombra | Luz |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Físico** | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ |
+| **Fuego** | $1.0\times$ | $0.75\times$ | $0.75\times$ | **$1.5\times$** | **$1.5\times$** | $1.0\times$ | $1.0\times$ | $1.0\times$ |
+| **Agua** | $1.0\times$ | **$1.5\times$** | $0.75\times$ | $0.75\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ |
+| **Natura** | $1.0\times$ | $0.75\times$ | **$1.5\times$** | $0.75\times$ | $1.0\times$ | **$1.5\times$** | $1.0\times$ | $1.0\times$ |
+| **Hielo** | $1.0\times$ | $0.75\times$ | $0.75\times$ | **$1.5\times$** | $0.75\times$ | **$1.5\times$** | $1.0\times$ | $1.0\times$ |
+| **Rayo** | $1.0\times$ | $1.0\times$ | **$1.5\times$** | $0.75\times$ | **$1.5\times$** | $0.75\times$ | $1.0\times$ | $1.0\times$ |
+| **Sombra** | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | $0.75\times$ | **$1.5\times$** |
+| **Luz** | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | $1.0\times$ | **$1.5\times$** | $0.75\times$ |
+
+- **Regla de multiplicador compuesto para doble afinidad (Subfase 10w):** Si la criatura defensora posee afinidad primaria $d_1$ y afinidad secundaria distinta $d_2$, se evalúan $m_1 = M(a, d_1)$ y $m_2 = M(a, d_2)$:
+  - Si una otorga ventaja ($1.5$) y la otra desventaja ($0.75$), **se cancelan exactamente a $1.0$ (`NEUTRAL`)** (p. ej., Fuego contra `remorhaz-glaciar` `[fuego, hielo]`).
+  - En los demás casos, $F_{\text{afinidad}} = m_1 \times m_2 \in \{0.5625,\; 0.75,\; 1.0,\; 1.5,\; 2.25\}$ (p. ej., Rayo contra `elemental-agua` `[agua, hielo]` = **$2.25\times$ DEVASTADOR**; Hielo contra `remorhaz-glaciar` `[fuego, hielo]` = **$0.5625\times$ MUY RESISTIDO**).
+  - La etiqueta textual conserva compatibilidad estricta (`VENTAJA` si $>1.0$, `DESVENTAJA` si $<1.0$, `NEUTRAL` si $=1.0$) y la invariante **INV-04** ($\text{danoFinal} \ge 1$) se mantiene en los `64` pares simples y todos los compuestos.
 
 ### 2.11 Catálogo y reglas de estados alterados (Subfase 10k y 10l)
 1. **`QUEMADURA`:** DoT del $8\,\%$ del HP Máximo ($\max(1, \lfloor 0.08 \times \text{hpMaximo} \rfloor)$). Duración base: 3 turnos (+1 si se aplica con M4 Insignia). Aplica sobre el objetivo.
@@ -256,7 +263,7 @@ El bestiario canónico y la base de datos cuentan con 51 efectos únicos asociad
 ### 2.12 Acumulador y mecánicas de Resonancia (Subfase 10k)
 La barra de Resonancia ($0 - 100\,\%$) se incrementa al final de cada ronda según las siguientes reglas autoritativas:
 1. **Ganancia base:** $+8\,\%$ por ronda concluida.
-2. **Bonificación elemental:** $+10\,\%$ si el atacante asestó un golpe con ventaja elemental ($F_{\text{afinidad}} = 1.5$).
+2. **Bonificación elemental:** $+10\,\%$ si el atacante asestó un golpe con ventaja elemental ($F_{\text{afinidad}} > 1.0$, es decir $1.5\times$ o $2.25\times$).
 3. **Carga por daño recibido:** $\text{round}((\text{danoRecibido} \times 50) / \text{hpMaximo})$, con un tope máximo de $+20\,\%$ por ronda.
 4. **Saturación:** Acotada en $[0, 100]$. Al alcanzar $100\,\%$, desbloquea el movimiento insignia M4.
 5. **Consumo:** Ejecutar M4 reinicia la resonancia a $0\,\%$ sin acumular ganancias en dicha ronda.

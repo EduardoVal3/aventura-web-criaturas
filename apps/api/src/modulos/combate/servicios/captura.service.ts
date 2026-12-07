@@ -438,8 +438,11 @@ export class CapturaService {
         contraataqueRival = accionRival
           ? {
               movimiento: accionRival.movimiento,
+              elementoMovimiento: accionRival.elementoMovimiento,
               danoCausado: accionRival.danoCausado,
               hpRestanteAliado: resultado.hpRestanteAliada,
+              efectividad: accionRival.efectividad,
+              multiplicadorAfinidad: accionRival.multiplicadorAfinidad,
               danoAbsorbido: accionRival.danoAbsorbido,
               estadoAplicado: accionRival.estadoAplicado,
               perdioTurno: accionRival.perdioTurno,

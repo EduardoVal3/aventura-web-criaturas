@@ -277,6 +277,17 @@
     4. **Observabilidad:** logs de acceso y error emitidos a `/dev/stdout` y `/dev/stderr`, Admin API de solo lectura acotada exclusivamente a `127.0.0.1:8001` y chequeo de salud `kong health`.
   - **Nota académica (`X-API`):** Confirmar con el ingeniero Claudio que el API Gateway declarativo (Kong DB-less con autenticación por API key, control de tasa, CORS y trazabilidad en logs) satisface el criterio de «API Manager» del extra `X-API (+2)`.
 
+---
+
+## 18. Sistema de 8 Afinidades Elementales, Doble Afinidad y Elemento por Movimiento (Subfase 10w)
+
+- **Contexto:** Con 6 afinidades simples por especie, las criaturas de rango alto y Legendarias con repertorios híbridos (`remorhaz-glaciar` de fuego/escarcha, `behir-abismo` de relámpagos umbríos, `yeti` y `lobo-invernal` de hielo, `mantarraya-espectral` de agua/sombra) mostraban una afinidad única incongruente con sus ataques y todos los movimientos heredaban el elemento de la especie atacante.
+- **Decisiones arquitectónicas y operativas (`D-24`):**
+  - **Extensión aditiva en Prisma (`20261207033018_afinidades_dobles_y_movimientos`):** Se añadieron las columnas opcionales `elemento_secundario` en `especie` y `elemento` en `movimiento`, preservando compatibilidad con bases ya desplegadas mediante detección automática en `apps/api/prisma/inicializar-nube.ts` y respaldo determinista en memoria desde `BESTIARIO`.
+  - **Matriz inmutable $8\times 8$ y cancelación limpia en doble afinidad:** Se incorporaron `hielo` y `rayo` preservando al 100 % los 5 cruces clásicos y la neutralidad de `fisico` (`64` celdas: `11` ventajas $1.5\times$, `13` desventajas $0.75\times$, `40` neutrales $1.0\times$). Contra especies de doble afinidad, `multiplicadorAfinidad(ataque, d1, d2)` compone ambos factores (`2.25`, `1.5`, `0.75`, `0.5625`) y cancela ventaja + resistencia ($1.5$ y $0.75$) exactamente a $1.0$ (`NEUTRAL`) para evitar un $1.125$ ambiguo y reforzar la identidad táctica de Legendarias y Especiales.
+  - **Autoridad de servidor por movimiento (`§2.4`):** `resolverRonda` evalúa el elemento propio del movimiento ejecutado (`mov.elemento ?? atacante.elemento`), y `GET /api/encuentros/activo` precalcula `efectividadContraRival` en cada uno de los 4 slots para que la consola táctica de combate y el Bestiario reflejen fielmente el criterio del servidor sin lógica duplicada en cliente.
+
+
 
 
 

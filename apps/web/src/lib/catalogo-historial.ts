@@ -23,16 +23,36 @@ export const TRADUCCION_TIPOS_ESPECIE: Record<string, string> = {
 };
 
 /**
- * Mapeo canónico de afinidades elementales retro de Aethelgard.
+ * Mapeo canónico de las 8 afinidades elementales retro de Aethelgard (Subfase 10w).
  */
 export const TRADUCCION_ELEMENTOS: Record<string, { nombre: string; clase: string }> = {
   fisico: { nombre: "Físico", clase: "border-stone-500/80 bg-stone-500/15 text-stone-300" },
   fuego: { nombre: "Fuego", clase: "border-red-500/80 bg-red-500/15 text-red-300" },
   agua: { nombre: "Agua", clase: "border-blue-500/80 bg-blue-500/15 text-blue-300" },
   natura: { nombre: "Natura", clase: "border-emerald-500/80 bg-emerald-500/15 text-emerald-300" },
+  hielo: { nombre: "Hielo", clase: "border-cyan-300/80 bg-cyan-400/15 text-cyan-200" },
+  rayo: { nombre: "Rayo", clase: "border-amber-300/80 bg-amber-400/15 text-amber-200" },
   sombra: { nombre: "Sombra", clase: "border-purple-500/80 bg-purple-500/15 text-purple-300" },
   luz: { nombre: "Luz", clase: "border-yellow-400/80 bg-yellow-400/15 text-yellow-200" },
 };
+
+/**
+ * Devuelve la lista deduplicada de 1 o 2 afinidades elementales válidas de una criatura o especie.
+ */
+export function obtenerAfinidadesCriatura(
+  primaria?: string | null,
+  secundaria?: string | null,
+  lista?: string[] | null,
+): string[] {
+  const origen = lista && lista.length > 0 ? lista : [primaria, secundaria];
+  const resultado: string[] = [];
+  for (const el of origen) {
+    if (el && el in TRADUCCION_ELEMENTOS && !resultado.includes(el)) {
+      resultado.push(el);
+    }
+  }
+  return resultado;
+}
 
 /**
  * Determina el arquetipo táctico de una especie basándose en sus atributos o valor precalculado.

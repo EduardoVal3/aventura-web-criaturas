@@ -10,6 +10,7 @@ import { asegurarSinEncuentroActivo } from '../../comun/util/encuentro-activo.ut
 import { MoverCriaturaEquipoDto } from './dto/mover-criatura-equipo.dto';
 import { ActualizarOrdenEquipoDto } from './dto/actualizar-orden-equipo.dto';
 import { calcularProgresoXp, calcularXpRequerida } from '../progreso/progreso.service';
+import { obtenerEspecieCanonicaPorSlug } from '../externo/bestiario-canonico';
 
 export const LIMITE_EQUIPO = 6;
 
@@ -17,11 +18,20 @@ function mapearCriatura(c: any, ordenPorDefecto: number | null = null) {
   const xpBase = calcularXpRequerida(c.nivel);
   const xpReal = c.experiencia < xpBase ? xpBase + c.experiencia : c.experiencia;
   const progreso = calcularProgresoXp(c.nivel, xpReal);
+  const canonica = obtenerEspecieCanonicaPorSlug(c.especie?.slug);
+  const elemento = c.especie?.elemento ?? canonica?.elemento ?? 'fisico';
+  const elementoSecundario =
+    c.especie?.elementoSecundario !== undefined
+      ? c.especie.elementoSecundario
+      : (canonica?.elementoSecundario ?? null);
   return {
     criaturaId: c.id,
     slug: c.especie.slug,
     nombre: c.especie.nombre,
     apodo: c.apodo,
+    elemento,
+    elementoSecundario,
+    afinidades: elementoSecundario ? [elemento, elementoSecundario] : [elemento],
     nivel: c.nivel,
     hpActual: c.hpActual,
     hpMaximo: c.hpMaximo,

@@ -8,6 +8,10 @@ import {
   Elemento,
   EFECTO_A_ESTADO,
 } from '../combate/dominio/motor-combate';
+import {
+  obtenerEspecieCanonicaPorSlug,
+  resolverElementoMovimientoCanonico,
+} from '../externo/bestiario-canonico';
 
 @Injectable()
 export class EncuentrosService {
@@ -96,12 +100,40 @@ export class EncuentrosService {
       aliadaLider?.id,
     );
 
+    const canonicaAliada = obtenerEspecieCanonicaPorSlug(aliadaLider?.especie?.slug);
+    const canonicaRival = obtenerEspecieCanonicaPorSlug(encuentro.criaturaRival?.especie?.slug);
+
     const elementoAliado =
-      ((aliadaLider?.especie as any)?.elemento as Elemento) ?? 'fisico';
+      ((aliadaLider?.especie as any)?.elemento as Elemento) ??
+      (canonicaAliada?.elemento as Elemento) ??
+      'fisico';
+    const elementoSecundarioAliado =
+      (aliadaLider?.especie as any)?.elementoSecundario !== undefined
+        ? ((aliadaLider?.especie as any)?.elementoSecundario as Elemento | null)
+        : (canonicaAliada?.elementoSecundario ?? null);
+
     const elementoRival =
-      ((encuentro.criaturaRival?.especie as any)?.elemento as Elemento) ?? 'fisico';
-    const multAfinidad = multiplicadorAfinidad(elementoAliado, elementoRival);
+      ((encuentro.criaturaRival?.especie as any)?.elemento as Elemento) ??
+      (canonicaRival?.elemento as Elemento) ??
+      'fisico';
+    const elementoSecundarioRival =
+      (encuentro.criaturaRival?.especie as any)?.elementoSecundario !== undefined
+        ? ((encuentro.criaturaRival?.especie as any)?.elementoSecundario as Elemento | null)
+        : (canonicaRival?.elementoSecundario ?? null);
+
+    const multAfinidad = multiplicadorAfinidad(
+      elementoAliado,
+      elementoRival,
+      elementoSecundarioRival,
+    );
     const etiqAfinidad = etiquetaEfectividad(multAfinidad);
+
+    const afinidadesAliadas = elementoSecundarioAliado
+      ? [elementoAliado, elementoSecundarioAliado]
+      : [elementoAliado];
+    const afinidadesRivales = elementoSecundarioRival
+      ? [elementoRival, elementoSecundarioRival]
+      : [elementoRival];
 
     // simplificacion: reconstrucción cronológica inversa de la bitácora para reanudar la UI fielmente
     const bitacora: string[] = [
@@ -169,6 +201,8 @@ export class EncuentrosService {
         defensa: encuentro.criaturaRival.defensa,
         velocidad: encuentro.criaturaRival.velocidad,
         afinidad: elementoRival,
+        afinidadSecundaria: elementoSecundarioRival,
+        afinidades: afinidadesRivales,
         resonancia: snapshot.rival.resonancia,
         estados: snapshot.rival.estados,
         esLegendaria: Boolean(encuentro.criaturaRival.especie.esLegendaria),
@@ -186,6 +220,8 @@ export class EncuentrosService {
             defensa: aliadaLider.defensa,
             velocidad: aliadaLider.velocidad,
             afinidad: elementoAliado,
+            afinidadSecundaria: elementoSecundarioAliado,
+            afinidades: afinidadesAliadas,
             resonancia: snapshot.aliada.resonancia,
             estados: snapshot.aliada.estados,
             experiencia: aliadaLider.experiencia,
@@ -193,21 +229,40 @@ export class EncuentrosService {
             xpSiguienteNivel: progresoAliada?.xpSiguienteNivel ?? 0,
             xpNivelActual: progresoAliada?.xpNivelActual ?? 0,
             movimientos: aliadaLider.especie?.movimientos?.length
-              ? aliadaLider.especie.movimientos.map((m, idx) => ({
-                  nombre: m.nombre,
-                  poder: m.poder,
-                  tipoAccion: m.tipoAccion,
-                  slot: m.slot,
-                  efecto: m.efecto,
-                  bloqueado:
-                    (m.slot === 4 || idx === 3)
-                      ? snapshot.aliada.resonancia < 100
-                      : false,
-                  estadoAplicado:
-                    m.efecto && m.efecto in EFECTO_A_ESTADO
-                      ? EFECTO_A_ESTADO[m.efecto]
-                      : null,
-                }))
+              ? aliadaLider.especie.movimientos.map((m, idx) => {
+                  const elemMov = resolverElementoMovimientoCanonico(
+                    aliadaLider.especie?.slug,
+                    m.slot,
+                    m.nombre,
+                    (m as any).elemento,
+                    elementoAliado,
+                  );
+                  const multMov = multiplicadorAfinidad(
+                    elemMov,
+                    elementoRival,
+                    elementoSecundarioRival,
+                  );
+                  return {
+                    nombre: m.nombre,
+                    poder: m.poder,
+                    tipoAccion: m.tipoAccion,
+                    slot: m.slot,
+                    efecto: m.efecto,
+                    elemento: elemMov,
+                    efectividadContraRival: {
+                      multiplicador: multMov,
+                      etiqueta: etiquetaEfectividad(multMov),
+                    },
+                    bloqueado:
+                      (m.slot === 4 || idx === 3)
+                        ? snapshot.aliada.resonancia < 100
+                        : false,
+                    estadoAplicado:
+                      m.efecto && m.efecto in EFECTO_A_ESTADO
+                        ? EFECTO_A_ESTADO[m.efecto]
+                        : null,
+                  };
+                })
               : [
                   {
                     nombre: 'Golpe Firme',
@@ -215,6 +270,11 @@ export class EncuentrosService {
                     tipoAccion: 'ATAQUE',
                     slot: 1,
                     efecto: null,
+                    elemento: elementoAliado,
+                    efectividadContraRival: {
+                      multiplicador: multAfinidad,
+                      etiqueta: etiqAfinidad,
+                    },
                     bloqueado: false,
                     estadoAplicado: null,
                   },

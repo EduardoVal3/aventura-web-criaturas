@@ -26,10 +26,24 @@ declare module "*/vendor/pixelfx/core/index.js" {
       a: number | ((d: number, ang: number) => number),
     ): void;
     line(x0: number, y0: number, x1: number, y1: number, c: number, a?: number): void;
+    polyline(
+      pts: ReadonlyArray<readonly [number, number]>,
+      c: number | ((u: number) => number),
+      a?: number | ((u: number) => number),
+    ): void;
     light(x: number, y: number, c: number, k?: number): void;
     glow(x: number, y: number, r: number, c: number, k?: number): void;
+    glowLine(x0: number, y0: number, x1: number, y1: number, r: number, c: number, k?: number): void;
     fade: number;
     lightK: number;
+  }
+
+  export interface PixelFxRng {
+    next(): number;
+    range(a: number, b: number): number;
+    int(a: number, b: number): number;
+    chance(p: number): boolean;
+    sign(): number;
   }
 
   export interface PixelFxOpciones {
@@ -87,6 +101,23 @@ declare module "*/vendor/pixelfx/core/index.js" {
   ): Uint8ClampedArray;
   export function painterFor(frame: PixelFxFrame): PixelFxPainter;
   export function hex(colorHex: string): number;
+  export function rng(...ns: number[]): PixelFxRng;
+  export function bolt(
+    r: PixelFxRng,
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    opts?: { jag?: number; depth?: number },
+  ): Array<[number, number]>;
+  export function forks(
+    r: PixelFxRng,
+    path: ReadonlyArray<readonly [number, number]>,
+    opts?: { count?: number; len?: number; jag?: number; spread?: number },
+  ): Array<Array<[number, number]>>;
+  export function noise2(x: number, y: number, seed?: number): number;
+  export function clamp(x: number, a?: number, b?: number): number;
+  export function mix(a: number, b: number, t: number): number;
 }
 
 declare module "@/vendor/pixelfx/fx/*" {

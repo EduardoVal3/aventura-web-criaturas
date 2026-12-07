@@ -13,7 +13,16 @@ import {
 import { CATALOGO_ESPECIES_PROPENSO } from '../src/modulos/externo/normalizador-criaturas.util';
 
 describe('Bestiario Canónico, Jerarquía de Atributos y Tablas de Aparición (Subfase 10j)', () => {
-  const AFINIDADES_VALIDAS = new Set(['fisico', 'fuego', 'agua', 'natura', 'sombra', 'luz']);
+  const AFINIDADES_VALIDAS = new Set([
+    'fisico',
+    'fuego',
+    'agua',
+    'natura',
+    'hielo',
+    'rayo',
+    'sombra',
+    'luz',
+  ]);
   const TIPOS_ACCION_VALIDOS = new Set(['Ataque melé', 'Ataque a distancia', 'Estado']);
 
   const ZONAS_CANONICAS = ['ZON-01', 'ZON-02', 'ZON-03', 'ZON-04', 'ZON-05', 'ZON-06'];
@@ -34,6 +43,23 @@ describe('Bestiario Canónico, Jerarquía de Atributos y Tablas de Aparición (S
 
       assert.ok(esp.nombre && esp.nombre.trim().length > 0, `Nombre vacío en ${esp.slug}`);
       assert.ok(AFINIDADES_VALIDAS.has(esp.elemento), `Afinidad elemental no válida: ${esp.elemento} en ${esp.slug}`);
+      if (esp.elementoSecundario !== null) {
+        assert.ok(
+          AFINIDADES_VALIDAS.has(esp.elementoSecundario),
+          `Afinidad secundaria no válida: ${esp.elementoSecundario} en ${esp.slug}`,
+        );
+        assert.notStrictEqual(
+          esp.elementoSecundario,
+          esp.elemento,
+          `La afinidad secundaria de ${esp.slug} no puede duplicar la primaria`,
+        );
+      }
+      if (esp.esLegendaria || esp.esEspecial) {
+        assert.ok(
+          esp.elementoSecundario !== null,
+          `Toda especie Especial o Legendaria (${esp.slug}) debe poseer doble afinidad elemental`,
+        );
+      }
 
       // Movimientos: exactamente 4
       assert.strictEqual(
@@ -50,6 +76,10 @@ describe('Bestiario Canónico, Jerarquía de Atributos y Tablas de Aparición (S
         assert.ok(
           TIPOS_ACCION_VALIDOS.has(mov.tipoAccion),
           `Tipo de acción inválido: ${mov.tipoAccion} en ${mov.nombre} (${esp.slug})`,
+        );
+        assert.ok(
+          AFINIDADES_VALIDAS.has(mov.elemento),
+          `Elemento de movimiento inválido: ${mov.elemento} en ${mov.nombre} (${esp.slug})`,
         );
       }
     }

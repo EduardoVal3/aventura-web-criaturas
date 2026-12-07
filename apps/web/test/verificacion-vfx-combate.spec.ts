@@ -417,6 +417,31 @@ test("resolverAmbienteArena entrega perfiles diferenciados para las 6 zonas de c
     }
   }
 
+  // Subfase 10ad: Verificación determinista de hitos bespoke pixelfx en las 4 arenas mejoradas
+  const hitos10ad: ReadonlyArray<[string, string, number, number, number, number, number]> = [
+    ["pico-de-la-cumbre", "cristal 3D izquierdo", 37, 48, 30, 50, 40],
+    ["pico-de-la-cumbre", "sello crío-rúnico en lago helado", 28, 45, 68, 80, 40],
+    ["pico-de-la-cumbre", "aurora y arcos polares", 28, 74, 4, 28, 120],
+    ["riberas-del-lago-espejo", "orbe de agua en acueducto", 36, 47, 32, 58, 40],
+    ["riberas-del-lago-espejo", "sello lunar en reflejo", 44, 56, 66, 77, 40],
+    ["bosque-susurrante", "altar rúnico con sigilos", 20, 30, 12, 38, 40],
+    ["praderas-del-amanecer", "destello solar", 48, 60, 14, 27, 40],
+    ["praderas-del-amanecer", "monolito izquierdo", 15, 22, 26, 44, 20],
+  ];
+  for (const [zonaHito, etiqueta, hx0, hx1, hy0, hy1, minPx] of hitos10ad) {
+    const cal = obtenerCalibracionArena(zonaHito);
+    const proy = crearProyectorEscenarioCanvas(
+      cal.foco,
+      { anchoFondo: 1280, altoFondo: 720, anchoArena: 1280, altoArena: 720, offsetSuperior: 0 },
+      ancho,
+      alto,
+    );
+    clearFrame(frameBack);
+    dibujarEscenarioVivoArena(frameBack, zonaHito, proy, 0.85);
+    const pix = contarPixelesRegion(frameBack, hx0, hx1, hy0, hy1);
+    assert.ok(pix >= minPx, `${zonaHito} (${etiqueta}) debe renderizar píxeles activos (>=${minPx}, actual: ${pix})`);
+  }
+
   // DESGARRO y HERIDA muestran icono de sangrado (Droplets), nunca calavera tóxica
   assert.equal(resolverBadgeEfectoMovimiento("DESGARRO")?.icono, "Droplets");
   assert.equal(resolverBadgeEfectoMovimiento("HERIDA")?.icono, "Droplets");

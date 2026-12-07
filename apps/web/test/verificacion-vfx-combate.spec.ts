@@ -24,6 +24,14 @@ import {
   EFECTO_VENENO_BURBUJAS,
 } from "../src/lib/vfx-estados-pixel.ts";
 import {
+  dibujarEscenarioVivoArena,
+  resolverClaveArenaAnimada,
+} from "../src/lib/vfx-arenas-pixel.ts";
+import {
+  crearProyectorEscenarioCanvas,
+  obtenerCalibracionArena,
+} from "../src/lib/battlegrounds.ts";
+import {
   describirEstado,
   resolverBadgeEfectoMovimiento,
 } from "../src/lib/combate-tactico.ts";
@@ -278,6 +286,29 @@ test("resolverAmbienteArena entrega perfiles diferenciados para las 6 zonas de c
   // Cueva Umbría sube brasas (velocidadY < 0), Cumbre cae nieve (velocidadY > 0)
   assert.ok(resolverAmbienteArena("cueva-umbria").velocidadY < 0);
   assert.ok(resolverAmbienteArena("pico-de-la-cumbre").velocidadY > 0);
+
+  // Subfase 10aa: Las 6 arenas vivas dibujan dioramas pixel-art reales sobre frameBack
+  const frame = createFrame(360, 202);
+  for (const z of zonas) {
+    assert.equal(resolverClaveArenaAnimada(z), z);
+    const cal = obtenerCalibracionArena(z);
+    const proy = crearProyectorEscenarioCanvas(
+      cal.foco,
+      { anchoFondo: 1280, altoFondo: 720, anchoArena: 1280, altoArena: 720, offsetSuperior: 0 },
+      360,
+      202,
+    );
+    clearFrame(frame);
+    dibujarEscenarioVivoArena(frame, z, proy, 1.25);
+    const total =
+      frame.color.filter((v: number) => v !== 0).length +
+      frame.light.filter((v: number) => v !== 0).length;
+    assert.ok(total > 200, `La arena animada ${z} debe renderizar efectos pixel-art visibles`);
+  }
+
+  // DESGARRO y HERIDA muestran icono de sangrado (Droplets), nunca calavera tóxica
+  assert.equal(resolverBadgeEfectoMovimiento("DESGARRO")?.icono, "Droplets");
+  assert.equal(resolverBadgeEfectoMovimiento("HERIDA")?.icono, "Droplets");
 });
 
 test("CapaVfxCombate y PantallaCombate respetan licencia MIT, capas back/front y accesibilidad", () => {

@@ -54,7 +54,10 @@ import {
   type EspecificacionEfectoVfx,
   type EspecificacionProyectilVfx,
 } from "@/lib/vfx-combate";
-import { dibujarEscenarioVivoArena } from "@/lib/vfx-arenas-pixel";
+import {
+  dibujarEscenarioFrenteArena,
+  dibujarEscenarioVivoArena,
+} from "@/lib/vfx-arenas-pixel";
 import {
   EFECTO_ATURDIMIENTO_ESTRELLAS,
   EFECTO_CEGUERA_BRUMA,
@@ -479,10 +482,16 @@ export function CapaVfxCombate({
       clearFrame(frameBack);
       clearFrame(frameFront);
 
-      // 1. Escenario pixel-art vivo calibrado a la ilustración real (lava, auroras, runas, tormenta, agua)
+      // 1. Diorama HD-2D vivo calibrado a la ilustración real (fondo z-[5] + paralaje sutil frontal z-[15])
       tiempoAmbienteSeg += dt;
       dibujarEscenarioVivoArena(
         frameBack,
+        zonaIdRef.current,
+        geo.proyectorEscenario,
+        tiempoAmbienteSeg,
+      );
+      dibujarEscenarioFrenteArena(
+        frameFront,
         zonaIdRef.current,
         geo.proyectorEscenario,
         tiempoAmbienteSeg,

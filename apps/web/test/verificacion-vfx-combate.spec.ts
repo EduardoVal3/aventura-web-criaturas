@@ -24,6 +24,7 @@ import {
   EFECTO_VENENO_BURBUJAS,
 } from "../src/lib/vfx-estados-pixel.ts";
 import {
+  dibujarEscenarioFrenteArena,
   dibujarEscenarioVivoArena,
   resolverClaveArenaAnimada,
 } from "../src/lib/vfx-arenas-pixel.ts";
@@ -287,8 +288,9 @@ test("resolverAmbienteArena entrega perfiles diferenciados para las 6 zonas de c
   assert.ok(resolverAmbienteArena("cueva-umbria").velocidadY < 0);
   assert.ok(resolverAmbienteArena("pico-de-la-cumbre").velocidadY > 0);
 
-  // Subfase 10aa: Las 6 arenas vivas dibujan dioramas pixel-art reales sobre frameBack
-  const frame = createFrame(360, 202);
+  // Subfases 10aa y 10ab: Las 6 arenas vivas HD-2D dibujan dioramas sobre frameBack y paralaje sutil sobre frameFront
+  const frameBack = createFrame(360, 202);
+  const frameFront = createFrame(360, 202);
   for (const z of zonas) {
     assert.equal(resolverClaveArenaAnimada(z), z);
     const cal = obtenerCalibracionArena(z);
@@ -298,12 +300,18 @@ test("resolverAmbienteArena entrega perfiles diferenciados para las 6 zonas de c
       360,
       202,
     );
-    clearFrame(frame);
-    dibujarEscenarioVivoArena(frame, z, proy, 1.25);
-    const total =
-      frame.color.filter((v: number) => v !== 0).length +
-      frame.light.filter((v: number) => v !== 0).length;
-    assert.ok(total > 200, `La arena animada ${z} debe renderizar efectos pixel-art visibles`);
+    clearFrame(frameBack);
+    clearFrame(frameFront);
+    dibujarEscenarioVivoArena(frameBack, z, proy, 1.25);
+    dibujarEscenarioFrenteArena(frameFront, z, proy, 1.25);
+    const totalBack =
+      frameBack.color.filter((v: number) => v !== 0).length +
+      frameBack.light.filter((v: number) => v !== 0).length;
+    const totalFront =
+      frameFront.color.filter((v: number) => v !== 0).length +
+      frameFront.light.filter((v: number) => v !== 0).length;
+    assert.ok(totalBack > 2000, `La arena HD-2D ${z} debe renderizar un diorama rico en frameBack`);
+    assert.ok(totalFront > 50, `La arena HD-2D ${z} debe renderizar paralaje frontal en frameFront`);
   }
 
   // DESGARRO y HERIDA muestran icono de sangrado (Droplets), nunca calavera tóxica
@@ -327,6 +335,8 @@ test("CapaVfxCombate y PantallaCombate respetan licencia MIT, capas back/front y
   assert.ok(capaSrc.includes("visibilitychange"));
   assert.ok(capaSrc.includes("composite(frameBack"));
   assert.ok(capaSrc.includes("composite(frameFront"));
+  assert.ok(capaSrc.includes("dibujarEscenarioVivoArena("));
+  assert.ok(capaSrc.includes("dibujarEscenarioFrenteArena("));
 
   const combateSrc = fs.readFileSync(
     path.resolve(process.cwd(), "src/paginas/PantallaCombate.tsx"),

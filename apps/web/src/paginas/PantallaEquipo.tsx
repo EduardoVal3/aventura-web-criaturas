@@ -35,6 +35,10 @@ import {
   reproducirSonido,
 } from "@/lib/assets";
 import { moverEnLista } from "@/lib/orden-equipo";
+import {
+  TRADUCCION_ELEMENTOS,
+  obtenerAfinidadesCriatura,
+} from "@/lib/catalogo-historial";
 
 export function PantallaEquipo() {
   const [equipo, setEquipo] = useState<CriaturaEquipo[]>([]);
@@ -331,15 +335,37 @@ export function PantallaEquipo() {
                         loading="lazy"
                       />
                     </div>
-                    <div className="min-w-0 flex-1">
+                    <div className="min-w-0 flex-1 space-y-1">
                       <CardTitle className="retro text-[10px] sm:text-xs text-foreground drop-shadow-[1px_1px_0_#000] leading-snug line-clamp-2 break-words">
                         {criatura.nombre}
                       </CardTitle>
                       {criatura.apodo && (
-                        <p className="text-[11px] sm:text-xs text-muted-foreground font-sans truncate mt-0.5 italic">
+                        <p className="text-[11px] sm:text-xs text-muted-foreground font-sans truncate italic">
                           &ldquo;{criatura.apodo}&rdquo;
                         </p>
                       )}
+                      {(() => {
+                        const afinidades = obtenerAfinidadesCriatura(
+                          criatura.elemento,
+                          criatura.elementoSecundario,
+                          criatura.afinidades,
+                        );
+                        if (afinidades.length === 0) return null;
+                        return (
+                          <div className="flex items-center gap-1 flex-wrap pt-0.5">
+                            {afinidades.map((el) => (
+                              <span
+                                key={el}
+                                className={`inline-flex items-center px-1.5 py-0.5 retro text-[6.5px] sm:text-[7px] font-semibold uppercase border border-black shadow-[1px_1px_0_0_#000] rounded-none ${
+                                  TRADUCCION_ELEMENTOS[el].clase
+                                }`}
+                              >
+                                {TRADUCCION_ELEMENTOS[el].nombre}
+                              </span>
+                            ))}
+                          </div>
+                        );
+                      })()}
                     </div>
                   </div>
                 </CardHeader>

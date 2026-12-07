@@ -478,11 +478,11 @@ const TABLA_BADGES_EFECTOS: Readonly<
     claseEstilo: "border-violet-400/80 text-violet-300 bg-violet-600/25",
   },
 
-  // Sacro, luz y purificación
+  // Sacro, luz y purificación (en motor-combate.ts, LUZ sana 15% HP y purifica aflicciones)
   LUZ: {
-    nombre: "Luz",
-    icono: "Sparkles",
-    claseEstilo: "border-yellow-300/80 text-yellow-200 bg-yellow-400/20",
+    nombre: "Sanación",
+    icono: "HeartPulse",
+    claseEstilo: "border-amber-300/80 text-amber-200 bg-amber-400/20",
   },
   PURIFICACION: {
     nombre: "Purificación",

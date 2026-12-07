@@ -1125,16 +1125,16 @@ export function PantallaCombate() {
     calibracionArena.foco,
     dimensionesArena,
     esVistaCompacta
-      ? { margenX: 46, margenSuperior: 78, margenInferior: 20 }
-      : { margenX: 64, margenSuperior: 112, margenInferior: 24 },
+      ? { margenX: 46, margenSuperior: 114, margenInferior: 20 }
+      : { margenX: 64, margenSuperior: 148, margenInferior: 24 },
   );
   const posAliado = proyectarPlataformaEnArena(
     calibracionArena.aliado,
     calibracionArena.foco,
     dimensionesArena,
     esVistaCompacta
-      ? { margenX: 52, margenSuperior: 96, margenInferior: 6 }
-      : { margenX: 76, margenSuperior: 130, margenInferior: 8 },
+      ? { margenX: 52, margenSuperior: 132, margenInferior: 6 }
+      : { margenX: 76, margenSuperior: 166, margenInferior: 8 },
   );
 
   return (
@@ -1145,9 +1145,9 @@ export function PantallaCombate() {
         objectPosition={`${calibracionArena.foco.x}% ${calibracionArena.foco.y}%`}
         className="flex-1 w-full relative min-h-0"
       >
-        {/* Cabecera Superior: Afinidad de Cruce (solo móvil), Indicador Ornato de Turno y Botón de Pausa */}
-        <div className="flex items-center justify-between gap-1.5 px-2.5 sm:px-3 md:px-6 pt-zona-segura pb-1 sm:pt-2.5 z-20 bg-gradient-to-b from-black/60 via-black/25 to-transparent sm:bg-none">
-          <div className="min-w-8 flex items-center shrink-0">
+        {/* Cabecera Superior Flotante (absolute top-0 para que la arena y los VFX lleguen hasta el borde superior sin cortes) */}
+        <div className="absolute inset-x-0 top-0 flex items-center justify-between gap-1.5 px-2.5 sm:px-3 md:px-6 pt-zona-segura pb-1 sm:pt-2.5 z-30 pointer-events-none bg-gradient-to-b from-black/50 via-black/15 to-transparent sm:bg-none">
+          <div className="min-w-8 flex items-center shrink-0 pointer-events-auto">
             {infoCruceGlobal.esVentaja && infoCruceGlobal.textoCompacto && (
               <span
                 title={`Ventaja elemental (${infoCruceGlobal.textoCompacto})`}
@@ -1170,7 +1170,7 @@ export function PantallaCombate() {
 
           {/* Pastilla Central Ornada de Turno Retro */}
           <div
-            className={`inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 bg-[#0b1424]/95 border-2 shadow-[inset_0_1px_0_rgba(255,215,0,0.3),2px_2px_0_0_#000] transition-colors ${
+            className={`pointer-events-auto inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 bg-[#0b1424]/95 border-2 shadow-[inset_0_1px_0_rgba(255,215,0,0.3),2px_2px_0_0_#000] transition-colors ${
               esTurnoJugador && !combateFinalizado && !procesandoAccion
                 ? "border-[#d4af37]"
                 : "border-slate-500"
@@ -1191,7 +1191,7 @@ export function PantallaCombate() {
               reproducirSonido("click", 0.4);
               setModalPausaAbierto(true);
             }}
-            className="size-8 border-2 border-black bg-[#121927] hover:bg-[#1c273c] text-foreground shadow-[2px_2px_0_0_#000] active:translate-y-0.5 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
+            className="pointer-events-auto size-8 border-2 border-black bg-[#121927] hover:bg-[#1c273c] text-foreground shadow-[2px_2px_0_0_#000] active:translate-y-0.5 flex items-center justify-center transition-colors shrink-0 cursor-pointer"
           >
             <Pause className="size-4 text-[#14d1e8]" aria-hidden="true" />
           </button>
@@ -1240,10 +1240,10 @@ export function PantallaCombate() {
           </div>
         )}
 
-        {/* ARENA DE COMBATE: Posicionamiento milimétrico calibrado por escenario y motor VFX pixel-art (back + front) */}
+        {/* ARENA DE COMBATE: Ocupa el 100 % del escenario desde top: 0 para cero recorte superior de VFX */}
         <div
           ref={refArenaCombate}
-          className={`flex-1 w-full relative z-10 overflow-hidden transition-transform duration-300 ${sacudidaArena ? "anim-sacudida" : ""} ${zoomArena ? "scale-[1.04]" : "scale-100"}`}
+          className={`flex-1 w-full h-full relative z-10 overflow-hidden transition-transform duration-300 ${sacudidaArena ? "anim-sacudida" : ""} ${zoomArena ? "scale-[1.04]" : "scale-100"}`}
         >
           <CapaVfxCombate
             ref={refVfxArena}
@@ -1254,10 +1254,10 @@ export function PantallaCombate() {
             estadosAliado={aliado.estados}
             estadosRival={rival.estados}
           />
-          {/* Placa HUD Flotante del Rival (apilada en móvil para cero desbordes; en línea en escritorio) */}
+          {/* Placa HUD Flotante del Rival (despeja la cabecera flotante superior sin recortar la arena VFX) */}
           <div
             style={{
-              top: `${calibracionArena.cartaRival.top}%`,
+              top: `calc(${calibracionArena.cartaRival.top}% + 2.5rem)`,
               left: `${calibracionArena.cartaRival.left}%`,
             }}
             className={`absolute z-20 bg-[#0b1322]/94 sm:bg-[#0b1322]/90 backdrop-blur-[2px] border-2 border-black p-1.5 sm:p-2 shadow-[inset_0_1px_0_rgba(255,255,255,0.14),3px_3px_0_0_#000] w-[min(194px,54vw)] sm:w-[270px] space-y-1 sm:space-y-1.5 ${
@@ -1279,7 +1279,10 @@ export function PantallaCombate() {
             </div>
 
             {afinidadesRival.length > 0 && (
-              <div className="flex items-center gap-1 flex-wrap">
+              <div className="flex items-center gap-1 flex-wrap" title="Afinidad elemental de la criatura">
+                <span className="hidden sm:inline text-[6.5px] retro text-slate-400 uppercase">
+                  Afinidad:
+                </span>
                 {afinidadesRival.map((el) => (
                   <span
                     key={el}
@@ -1437,8 +1440,11 @@ export function PantallaCombate() {
               </div>
 
               {afinidadesAliado.length > 0 && (
-                <div className="flex items-center justify-between gap-1 flex-wrap">
+                <div className="flex items-center justify-between gap-1 flex-wrap" title="Afinidad elemental de tu criatura">
                   <div className="flex items-center gap-1 flex-wrap">
+                    <span className="hidden sm:inline text-[6.5px] retro text-slate-400 uppercase">
+                      Afinidad:
+                    </span>
                     {afinidadesAliado.map((el) => (
                       <span
                         key={el}
@@ -1883,7 +1889,13 @@ export function PantallaCombate() {
                       mov.efectividadContraRival.etiqueta,
                     )
                   : infoCruceGlobal;
-                const badgeEfecto = resolverBadgeEfectoMovimiento(mov?.efecto, mov?.estadoAplicado);
+                const badgeEfectoCrudo = resolverBadgeEfectoMovimiento(mov?.efecto, mov?.estadoAplicado);
+                const badgeEfecto =
+                  badgeEfectoCrudo &&
+                  infoElementoMov &&
+                  badgeEfectoCrudo.nombre.toLowerCase() === infoElementoMov.nombre.toLowerCase()
+                    ? null
+                    : badgeEfectoCrudo;
                 const coreografiaCarta = clasificarCoreografiaMovimiento(mov, esInsignia);
                 const etiquetaCoreografia =
                   coreografiaCarta === "INSIGNIA"
@@ -2093,10 +2105,24 @@ export function PantallaCombate() {
                             onError={(e) => manejarErrorImagen(e, "criatura")}
                             className="size-7 pixelated object-contain"
                           />
-                          <div>
-                            <p className="font-semibold text-[8px] sm:text-[9px] text-foreground retro">
-                              {comp.nombre}
-                            </p>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <p className="font-semibold text-[8px] sm:text-[9px] text-foreground retro">
+                                {comp.nombre}
+                              </p>
+                              {obtenerAfinidadesCriatura(
+                                comp.elemento,
+                                comp.elementoSecundario,
+                                comp.afinidades,
+                              ).map((el) => (
+                                <span
+                                  key={el}
+                                  className={`text-[5.5px] sm:text-[6.5px] retro px-1 py-0.5 border border-black shadow-[1px_1px_0_0_#000] ${TRADUCCION_ELEMENTOS[el].clase}`}
+                                >
+                                  {TRADUCCION_ELEMENTOS[el].nombre}
+                                </span>
+                              ))}
+                            </div>
                             <span className="text-[7px] sm:text-[8px] retro text-muted-foreground">
                               Nv. {comp.nivel} · {comp.hpActual}/{comp.hpMaximo} HP
                             </span>

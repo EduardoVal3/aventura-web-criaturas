@@ -2,7 +2,7 @@
  * Declaraciones TypeScript estrictas para el subconjunto MIT de patch-gg/pixelfx
  * vendoreado en src/vendor/pixelfx/.
  */
-declare module "@/vendor/pixelfx/core/index.js" {
+declare module "*/vendor/pixelfx/core/index.js" {
   export interface PixelFxFrame {
     w: number;
     h: number;
@@ -17,6 +17,8 @@ declare module "@/vendor/pixelfx/core/index.js" {
     place(x: number, y: number, flip?: boolean, angle?: number): PixelFxPainter;
     px(x: number, y: number, c: number): void;
     dot(x: number, y: number, c: number, a?: number): void;
+    blend(x: number, y: number, c: number, a: number): void;
+    line(x0: number, y0: number, x1: number, y1: number, c: number, a?: number): void;
     light(x: number, y: number, c: number, k?: number): void;
     glow(x: number, y: number, r: number, c: number, k?: number): void;
     fade: number;

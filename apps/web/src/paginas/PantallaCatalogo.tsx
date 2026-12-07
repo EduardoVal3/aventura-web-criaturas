@@ -7,6 +7,7 @@ import {
   RefreshCw,
   Search,
   Shield,
+  ShieldAlert,
   Swords,
   Zap,
   Scale,
@@ -18,6 +19,12 @@ import {
   X,
   Filter,
   ChevronDown,
+  Flame,
+  Skull,
+  Snowflake,
+  HeartPulse,
+  ChevronsUp,
+  ChevronsDown,
 } from "lucide-react";
 
 import {
@@ -72,7 +79,24 @@ import {
   filtrarEspeciesCatalogo,
   agruparEspeciesPorZona,
 } from "@/lib/catalogo-historial";
-import { resolverBadgeEfectoMovimiento } from "@/lib/combate-tactico";
+import {
+  resolverBadgeEfectoMovimiento,
+  type TipoIconoEfecto,
+} from "@/lib/combate-tactico";
+
+const ICONOS_EFECTO_CATALOGO: Record<TipoIconoEfecto, typeof Sparkles> = {
+  Flame,
+  Skull,
+  Snowflake,
+  Zap,
+  ShieldAlert,
+  Shield,
+  Sparkles,
+  Swords,
+  HeartPulse,
+  ChevronsUp,
+  ChevronsDown,
+};
 
 const ARQUETIPOS_FILTRO = [
   { id: "TODOS", etiqueta: "TODOS", icono: BookOpen },
@@ -501,10 +525,10 @@ export function PantallaCatalogo() {
                           {especie.keyExterna || `srd-2024_${especie.slug}`}
                         </p>
 
-                        {/* Badges de Tipo, Afinidad Elemental, Arquetipo y Rareza */}
+                        {/* Fila dedicada de Afinidad Elemental de la especie (separada del tipo biológico) */}
                         <div className="flex items-center gap-1.5 flex-wrap pt-1">
-                          <span className="inline-flex items-center px-1.5 py-0.5 retro text-[8px] font-semibold uppercase bg-secondary text-secondary-foreground border border-black shadow-[1px_1px_0_0_#000] rounded-none">
-                            {tipoEspanol}
+                          <span className="retro text-[7px] uppercase text-muted-foreground">
+                            Afinidad:
                           </span>
                           {obtenerAfinidadesCriatura(
                             especie.elemento,
@@ -520,7 +544,14 @@ export function PantallaCatalogo() {
                               {TRADUCCION_ELEMENTOS[el].nombre}
                             </span>
                           ))}
-                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 retro text-[8px] border border-black shadow-[1px_1px_0_0_#000] bg-background text-muted-foreground rounded-none">
+                        </div>
+
+                        {/* Badges de Tipo Biológico, Arquetipo y Rareza */}
+                        <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                          <span className="inline-flex items-center px-1.5 py-0.5 retro text-[7.5px] font-semibold uppercase bg-secondary text-secondary-foreground border border-black shadow-[1px_1px_0_0_#000] rounded-none">
+                            {tipoEspanol}
+                          </span>
+                          <span className="inline-flex items-center gap-1 px-1.5 py-0.5 retro text-[7.5px] border border-black shadow-[1px_1px_0_0_#000] bg-background text-muted-foreground rounded-none">
                             {renderIconoArquetipo(arquetipo)}
                             <span>{arquetipo}</span>
                           </span>
@@ -528,7 +559,7 @@ export function PantallaCatalogo() {
                             const badge = obtenerBadgeRareza(especie);
                             const IconoBadge = badge.icono;
                             return (
-                              <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 retro text-[8px] font-semibold uppercase border rounded-none ${badge.estilo}`}>
+                              <span className={`inline-flex items-center gap-1 px-1.5 py-0.5 retro text-[7.5px] font-semibold uppercase border rounded-none ${badge.estilo}`}>
                                 <IconoBadge className="w-2.5 h-2.5" aria-hidden="true" />
                                 <span>{badge.texto}</span>
                               </span>
@@ -625,15 +656,34 @@ export function PantallaCatalogo() {
         >
           {especieSeleccionada ? (
             <div className="flex flex-col max-h-[85dvh] overflow-hidden">
-              {/* Cabecera del Modal con Título y Botón Cerrar */}
-              <div className="p-3 bg-bastion border-b-2 border-black flex items-center justify-between gap-3 shrink-0">
-                <div className="min-w-0 flex-1">
+              {/* Cabecera Fija del Modal con Título, Afinidad Elemental siempre visible y Botón Cerrar */}
+              <div className="p-3 bg-bastion border-b-2 border-black flex items-start justify-between gap-3 shrink-0">
+                <div className="min-w-0 flex-1 space-y-1">
                   <DialogTitle className="retro text-[10px] sm:text-xs font-bold text-primary tracking-wide break-words">
                     {especieSeleccionada.nombre}
                   </DialogTitle>
-                  <DialogDescription className="retro text-[7px] sm:text-[8px] text-muted-foreground break-all mt-0.5">
+                  <DialogDescription className="retro text-[7px] sm:text-[8px] text-muted-foreground break-all">
                     {especieSeleccionada.keyExterna || `srd-2024_${especieSeleccionada.slug}`}
                   </DialogDescription>
+                  <div className="flex items-center gap-1.5 flex-wrap pt-0.5">
+                    <span className="retro text-[6.5px] sm:text-[7px] uppercase text-muted-foreground">
+                      Afinidad de especie:
+                    </span>
+                    {obtenerAfinidadesCriatura(
+                      especieSeleccionada.elemento,
+                      especieSeleccionada.elementoSecundario,
+                      especieSeleccionada.afinidades,
+                    ).map((el) => (
+                      <span
+                        key={el}
+                        className={`inline-flex items-center px-1.5 py-0.5 retro text-[7px] sm:text-[7.5px] uppercase font-semibold border border-black shadow-[1px_1px_0_0_#000] rounded-none ${
+                          TRADUCCION_ELEMENTOS[el].clase
+                        }`}
+                      >
+                        {TRADUCCION_ELEMENTOS[el].nombre}
+                      </span>
+                    ))}
+                  </div>
                 </div>
                 <button
                   type="button"
@@ -672,25 +722,11 @@ export function PantallaCatalogo() {
                   ) : null}
                 </div>
 
-                {/* Fila de Badges */}
+                {/* Fila de Metadatos Biológicos y Hábitat */}
                 <div className="flex items-center gap-1.5 flex-wrap">
                   <span className="inline-flex items-center px-1.5 py-0.5 retro text-[8px] uppercase font-semibold bg-secondary text-secondary-foreground border border-black shadow-[1px_1px_0_0_#000] rounded-none">
                     {TRADUCCION_TIPOS_ESPECIE[especieSeleccionada.tipo.toLowerCase()] || especieSeleccionada.tipo}
                   </span>
-                  {obtenerAfinidadesCriatura(
-                    especieSeleccionada.elemento,
-                    especieSeleccionada.elementoSecundario,
-                    especieSeleccionada.afinidades,
-                  ).map((el) => (
-                    <span
-                      key={el}
-                      className={`inline-flex items-center px-1.5 py-0.5 retro text-[8px] uppercase font-semibold border border-black shadow-[1px_1px_0_0_#000] rounded-none ${
-                        TRADUCCION_ELEMENTOS[el].clase
-                      }`}
-                    >
-                      {TRADUCCION_ELEMENTOS[el].nombre}
-                    </span>
-                  ))}
                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 retro text-[8px] border border-black shadow-[1px_1px_0_0_#000] bg-background text-muted-foreground rounded-none">
                     {renderIconoArquetipo(calcularArquetipoCriatura(especieSeleccionada))}
                     <span>{calcularArquetipoCriatura(especieSeleccionada)}</span>
@@ -778,25 +814,39 @@ export function PantallaCatalogo() {
                     <span className="retro text-[8px] sm:text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">
                       Movimientos Tácticos (4 Slots)
                     </span>
-                    <span className="retro text-[7px] sm:text-[8px] text-muted-foreground">
-                      M1..M3 Combate · M4 Furia
+                    <span className="retro text-[6.5px] sm:text-[7.5px] text-muted-foreground">
+                      Elemento propio por ataque · M4 Furia
                     </span>
                   </div>
                   <div className="space-y-1.5">
                     {(especieSeleccionada.movimientos || []).map((mov, i) => {
                       const numSlot = mov.slot ?? (i + 1);
                       const esSlot4 = numSlot === 4;
+                      const infoElemento =
+                        mov.elemento && TRADUCCION_ELEMENTOS[mov.elemento]
+                          ? TRADUCCION_ELEMENTOS[mov.elemento]
+                          : null;
+                      const badgeEfectoCrudo = resolverBadgeEfectoMovimiento(mov.efecto);
+                      const badgeEfecto =
+                        badgeEfectoCrudo &&
+                        infoElemento &&
+                        badgeEfectoCrudo.nombre.toLowerCase() === infoElemento.nombre.toLowerCase()
+                          ? null
+                          : badgeEfectoCrudo;
+                      const IconoEfecto = badgeEfecto
+                        ? ICONOS_EFECTO_CATALOGO[badgeEfecto.icono] ?? Sparkles
+                        : null;
                       return (
                         <div
                           key={i}
-                          className={`p-2 bg-background border-2 border-black shadow-[2px_2px_0_0_#000] flex items-center justify-between gap-2 ${
+                          className={`p-2 bg-background border-2 border-black shadow-[2px_2px_0_0_#000] flex items-start justify-between gap-2 ${
                             esSlot4 ? "border-amber-500/80 bg-amber-500/10" : ""
                           }`}
                         >
-                          <div className="min-w-0 flex-1 space-y-1">
+                          <div className="min-w-0 flex-1 space-y-1.5">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span
-                                className={`retro text-[7px] sm:text-[8px] px-1 py-0.5 border border-black font-bold ${
+                                className={`retro text-[7px] sm:text-[8px] px-1 py-0.5 border border-black font-bold shrink-0 ${
                                   esSlot4
                                     ? "border-amber-400 text-amber-300 bg-amber-400/25"
                                     : "border-black text-foreground bg-muted/40"
@@ -807,19 +857,28 @@ export function PantallaCatalogo() {
                               <span className="retro text-[8px] sm:text-[9px] font-bold text-foreground break-words">
                                 {mov.nombre}
                               </span>
-                              {mov.elemento && TRADUCCION_ELEMENTOS[mov.elemento] && (
-                                <span
-                                  className={`retro text-[6.5px] sm:text-[7.5px] uppercase px-1 py-0.5 border border-black shadow-[1px_1px_0_0_#000] ${TRADUCCION_ELEMENTOS[mov.elemento].clase}`}
-                                >
-                                  {TRADUCCION_ELEMENTOS[mov.elemento].nombre}
-                                </span>
-                              )}
-                              {mov.efecto && (
-                                <span className="retro text-[7px] sm:text-[8px] uppercase px-1 py-0.5 border border-primary/60 bg-primary/20 text-primary">
-                                  {resolverBadgeEfectoMovimiento(mov.efecto)?.nombre ?? mov.efecto}
-                                </span>
-                              )}
                             </div>
+                            {(infoElemento || badgeEfecto) && (
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                {infoElemento && (
+                                  <span
+                                    title="Elemento propio de este ataque"
+                                    className={`inline-flex items-center retro text-[6.5px] sm:text-[7px] uppercase px-1.5 py-0.5 border border-black shadow-[1px_1px_0_0_#000] ${infoElemento.clase}`}
+                                  >
+                                    {infoElemento.nombre}
+                                  </span>
+                                )}
+                                {badgeEfecto && IconoEfecto && (
+                                  <span
+                                    title={`Efecto adicional: ${badgeEfecto.nombre}`}
+                                    className={`inline-flex items-center gap-1 retro text-[6.5px] sm:text-[7px] uppercase px-1.5 py-0.5 border shadow-[1px_1px_0_0_#000] ${badgeEfecto.claseEstilo}`}
+                                  >
+                                    <IconoEfecto className="w-2.5 h-2.5 shrink-0" aria-hidden="true" />
+                                    <span>{badgeEfecto.nombre}</span>
+                                  </span>
+                                )}
+                              </div>
+                            )}
                             <span className="retro text-[7px] sm:text-[8px] text-muted-foreground block break-words">
                               {mov.tipoAccion || "Ataque melé"} {mov.nombreOriginal ? `· ${mov.nombreOriginal}` : ""}
                             </span>

@@ -35,7 +35,10 @@ export type ClaveEfectoPixelFx =
   | "spirit-flame"
   | "poison-cloud"
   | "ice-crystal"
-  | "spark-arc";
+  | "spark-arc"
+  | "paralisis-estatica"
+  | "quemadura-brasas"
+  | "escarcha-aura";
 
 export type ElementoVfx =
   | "fisico"
@@ -56,6 +59,7 @@ export interface EspecificacionEfectoVfx {
   palette?: string[];
   light?: number;
   espejarSegunDireccion?: boolean;
+  opcionesExtra?: Record<string, unknown>;
 }
 
 export interface EspecificacionProyectilVfx {
@@ -630,8 +634,9 @@ function impactoElementalPrincipal(
         ancla: "pies",
         velocidad: 2.1,
         precalentamiento: 0.22,
-        duracionMs: 920,
-        light: 1.05,
+        duracionMs: 900,
+        light: 1.0,
+        opcionesExtra: { height: 68 },
       };
     case "agua":
       return {
@@ -704,9 +709,9 @@ function impactoElementalSecundario(elemento: ElementoVfx): EspecificacionEfecto
     case "rayo":
       return { clave: "zap-hit", ancla: "centro", velocidad: 1.45, precalentamiento: 0.02, duracionMs: 560, light: 0.95 };
     case "hielo":
-      return { clave: "ice-crystal", ancla: "centro", velocidad: 1.6, precalentamiento: 0.1, duracionMs: 620, light: 0.85 };
+      return { clave: "mana-burst", ancla: "centro", velocidad: 1.7, precalentamiento: 0.08, duracionMs: 580, palette: PALETAS_ELEMENTALES_VFX.hielo, light: 0.85 };
     case "fuego":
-      return { clave: "spirit-flame", ancla: "pies", velocidad: 1.7, precalentamiento: 0.1, duracionMs: 620, light: 0.85 };
+      return { clave: "mana-burst", ancla: "centro", velocidad: 1.7, precalentamiento: 0.08, duracionMs: 580, palette: PALETAS_ELEMENTALES_VFX.fuego, light: 0.85 };
     case "agua":
       return { clave: "splash", ancla: "pies", velocidad: 1.9, precalentamiento: 0.1, duracionMs: 650, light: 0.85 };
     case "luz":
@@ -724,13 +729,13 @@ function impactoElementalSecundario(elemento: ElementoVfx): EspecificacionEfecto
 export function resolverVfxEstado(codigo: CodigoEstado): EspecificacionEstadoVfx {
   switch (codigo) {
     case "QUEMADURA":
-      return { clave: "spirit-flame", ancla: "pies", velocidad: 1.15, light: 0.7 };
+      return { clave: "quemadura-brasas", ancla: "pies", velocidad: 1.0, light: 0.72 };
     case "VENENO":
       return { clave: "poison-cloud", ancla: "pies", velocidad: 1.0, light: 0.55 };
     case "ESCARCHA":
-      return { clave: "ice-crystal", ancla: "centro", velocidad: 1.0, light: 0.7 };
+      return { clave: "escarcha-aura", ancla: "pies", velocidad: 1.0, light: 0.7 };
     case "PARALISIS":
-      return { clave: "spark-arc", ancla: "centro", velocidad: 1.25, light: 0.8 };
+      return { clave: "paralisis-estatica", ancla: "centro", velocidad: 1.1, light: 0.82 };
     case "PETRIFICACION":
       return {
         clave: "rune-circle",

@@ -27,6 +27,7 @@ export interface EspecieHabitanteDto {
   nombre: string;
   tipo: string;
   elemento: string;
+  elementoSecundario: string | null;
   esEspecial: boolean;
   esLegendaria: boolean;
   pesoAparicion: number;
@@ -60,6 +61,7 @@ export function obtenerEspeciesHabitantesZona(zonaId: string): EspecieHabitanteD
       nombre: b?.nombre ?? a.especieSlug,
       tipo: b?.tipo ?? 'bestia',
       elemento: b?.elemento ?? 'fisico',
+      elementoSecundario: b?.elementoSecundario ?? null,
       esEspecial: Boolean(b?.esEspecial),
       esLegendaria: Boolean(b?.esLegendaria),
       pesoAparicion: a.peso,

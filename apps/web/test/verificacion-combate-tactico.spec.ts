@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   construirSlotsTacticos,
+  construirSecuenciaRonda,
   bloquesResonancia,
   describirEstado,
   describirEfectividadMultiplicador,
@@ -165,4 +166,56 @@ test("describirEfectividadMultiplicador formatea 2.25, 1.5, 1.0, 0.75 y 0.5625 c
   assert.equal(muyRes.esDesventaja, true);
   assert.equal(muyRes.textoChip, "RES. x0.56");
   assert.equal(muyRes.etiquetaImpacto, "MUY RESISTIDO x0.56");
+});
+
+test("construirSecuenciaRonda ordena estrictamente por velocidad del servidor y DoT al final", () => {
+  const accionJugador = {
+    movimiento: "Zarpazo",
+    danoCausado: 15,
+    hpRestanteRival: 35,
+    hpRestanteAtacante: 82,
+    curacionRealizada: 4,
+  };
+  const accionRival = {
+    movimiento: "Mordisco",
+    danoCausado: 22,
+    hpRestanteAliado: 78,
+    hpRestanteAtacante: 50,
+    curacionRealizada: 0,
+  };
+  const dot = [{ objetivo: "RIVAL" as const, codigo: "QUEMADURA" as const, dano: 4, hpRestante: 31 }];
+
+  // Rival más rápido actúa primero, luego jugador y finalmente DoT
+  const seqRivalPrimero = construirSecuenciaRonda({
+    rivalActuoPrimero: true,
+    accionJugador,
+    accionRival,
+    efectosFinDeTurno: dot,
+  });
+  assert.deepEqual(
+    seqRivalPrimero.map((p) => (p.tipo === "DOT" ? "DOT" : `${p.tipo}:${p.esPrimero}`)),
+    ["ACCION_RIVAL:true", "ACCION_JUGADOR:false", "DOT"],
+  );
+
+  // Aliado más rápido o empate actúa primero, luego rival y DoT
+  const seqAliadoPrimero = construirSecuenciaRonda({
+    rivalActuoPrimero: false,
+    accionJugador,
+    accionRival,
+    efectosFinDeTurno: dot,
+  });
+  assert.deepEqual(
+    seqAliadoPrimero.map((p) => (p.tipo === "DOT" ? "DOT" : `${p.tipo}:${p.esPrimero}`)),
+    ["ACCION_JUGADOR:true", "ACCION_RIVAL:false", "DOT"],
+  );
+
+  // Si el primer atacante noquea, el segundo es null y no se agrega a la secuencia
+  const seqKoRivalPrimero = construirSecuenciaRonda({
+    rivalActuoPrimero: true,
+    accionJugador: null,
+    accionRival,
+    efectosFinDeTurno: [],
+  });
+  assert.equal(seqKoRivalPrimero.length, 1);
+  assert.equal(seqKoRivalPrimero[0]?.tipo, "ACCION_RIVAL");
 });

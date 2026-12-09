@@ -12,7 +12,7 @@
 
 *Aethelgard: Sendas y Criaturas* es una aplicación web RPG de exploración, combate táctico por turnos, captura y progresión territorial construida incrementalmente bajo arquitectura cliente-servidor desacoplada (`A-9`) y principio estricto de soberanía del servidor (`A-8`).
 
-El proyecto cumple el **100 % de los módulos funcionales obligatorios** (`M-USR` a `M-HIS`), las **7 salvaguardas de seguridad** (`S-1` a `S-7`), la integración con API externa con respaldo local (**Open5e SRD 5.2**, CC BY 4.0), la producción completa de assets pixel-art WebP, el despliegue gratuito operativo en la nube y los **dos entregables de puntos adicionales** (`X-API +2` con Kong DB-less y `X-UI +3` con `8bitcn/ui`), respaldados por **268 pruebas automatizadas en verde**.
+El proyecto cumple el **100 % de los módulos funcionales obligatorios** (`M-USR` a `M-HIS`), las **7 salvaguardas de seguridad** (`S-1` a `S-7`), la integración con API externa con respaldo local (**Open5e SRD 5.2**, CC BY 4.0), la producción completa de assets pixel-art WebP, el despliegue gratuito operativo en la nube y los **dos entregables de puntos adicionales** (`X-API +2` con Kong DB-less y `X-UI +3` con `8bitcn/ui`), respaldados por **298 pruebas automatizadas en verde**.
 
 ---
 
@@ -26,7 +26,7 @@ El proyecto cumple el **100 % de los módulos funcionales obligatorios** (`M-USR
 | **API Externa** | Integración Open5e v2 (`srd-2024`) + normalización matemática + fallback local + atribución CC BY 4.0 | [07-integracion-externa.md](07-integracion-externa.md), `datos/open5e-srd-2024-seleccion.json`, `PaginaCreditos.tsx` |
 | **Extra `X-API (+2)`** | Kong Gateway `3.9.5` DB-less en `docker-compose.yml`, plantilla `kong/kong.yml.plantilla` sin secretos, plugins `cors`, `key-auth`, `rate-limiting` (`429` + `X-RateLimit-*`) y logs trazables | [10-extras.md](10-extras.md), [arquitectura-con-gateway.png](../diagramas/arquitectura-con-gateway.png), `scripts/verificar-gateway.mjs` |
 | **Extra `X-UI (+3)`** | Librería especializada `8bitcn/ui` (17 componentes integrados en 15 pantallas + 4 componentes de mundo), diseño responsive `320 px`+, cero emojis unicode (`R1`), audio Web Audio y vitrina `/kit-ui` | [10-extras.md](10-extras.md), [09-experiencia-usuario.md](09-experiencia-usuario.md), [DESIGN.md](../DESIGN.md) |
-| **Entrega y calidad** | `FIN`, `T-1`, `T-11`, `T-12` (268 pruebas automatizadas, OpenAPI JSON exportado, 10 diagramas PNG, historial Git limpio, guion de demo y defensa de 8 integrantes) | [11-pruebas-y-demo.md](11-pruebas-y-demo.md), [swagger-openapi.json](../swagger-openapi.json) |
+| **Entrega y calidad** | `FIN`, `T-1`, `T-11`, `T-12` (298 pruebas automatizadas, OpenAPI JSON exportado, 10 diagramas PNG, historial Git limpio, guion de demo y defensa de 8 integrantes) | [11-pruebas-y-demo.md](11-pruebas-y-demo.md), [swagger-openapi.json](../swagger-openapi.json) |
 
 ---
 
@@ -42,7 +42,7 @@ El proyecto cumple el **100 % de los módulos funcionales obligatorios** (`M-USR
 8. **[08 — Seguridad y Auditoría `S-1` a `S-7`](08-seguridad.md):** Blindaje defensivo y batería E2E de pruebas negativas.
 9. **[09 — Experiencia de Usuario Pantalla por Pantalla (Fase 10)](09-experiencia-usuario.md):** Auditorías Impeccable, dioramas Canvas/WebP, audio Web Audio y hardening móvil.
 10. **[10 — Extras de Puntos: Kong DB-less (`+2`) y Auditoría `8bitcn/ui` (`+3`)](10-extras.md):** Configuración declarativa, evidencia real `429`/logs y matriz verificada de los 17 componentes UI.
-11. **[11 — Pruebas Integrales, Guion de Demo y Defensa del Equipo](11-pruebas-y-demo.md):** Resultados de las 268 pruebas, guion de 10 minutos, reparto para los 8 integrantes y banco de preguntas técnicas.
+11. **[11 — Pruebas Integrales, Guion de Demo y Defensa del Equipo](11-pruebas-y-demo.md):** Resultados de las 298 pruebas, guion de 10 minutos, reparto para los 8 integrantes y banco de preguntas técnicas.
 
 ---
 

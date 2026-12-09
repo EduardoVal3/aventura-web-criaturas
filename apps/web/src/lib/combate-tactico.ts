@@ -4,6 +4,8 @@ import type {
   EtiquetaEfectividad,
   MovimientoCombate,
   AccionCombate,
+  EfectoFinDeTurno,
+  RespuestaAtacar,
 } from "../api/ApiJuego";
 
 export const ETIQUETA_EFECTIVIDAD: Record<
@@ -630,4 +632,63 @@ export function resolverBadgeEfectoMovimiento(
     icono: "Sparkles",
     claseEstilo: "border-pixel text-muted-foreground bg-muted/20",
   };
+}
+
+export type PasoSecuenciaCombate =
+  | { tipo: "ACCION_JUGADOR"; accion: AccionCombate; esPrimero: boolean }
+  | { tipo: "ACCION_RIVAL"; accion: AccionCombate; esPrimero: boolean }
+  | { tipo: "DOT"; efecto: EfectoFinDeTurno };
+
+/**
+ * Construye la secuencia cronológica exacta de eventos de una ronda de combate
+ * respetando la prioridad de velocidad resuelta por el servidor (`rivalActuoPrimero`).
+ * Garantiza que nunca se anime una segunda acción si la primera ya decidió la ronda.
+ */
+export function construirSecuenciaRonda(
+  resultado: Pick<
+    RespuestaAtacar,
+    "rivalActuoPrimero" | "accionJugador" | "accionRival" | "efectosFinDeTurno"
+  >,
+): PasoSecuenciaCombate[] {
+  const pasos: PasoSecuenciaCombate[] = [];
+
+  if (resultado.rivalActuoPrimero) {
+    if (resultado.accionRival) {
+      pasos.push({
+        tipo: "ACCION_RIVAL",
+        accion: resultado.accionRival,
+        esPrimero: true,
+      });
+    }
+    if (resultado.accionJugador) {
+      pasos.push({
+        tipo: "ACCION_JUGADOR",
+        accion: resultado.accionJugador,
+        esPrimero: false,
+      });
+    }
+  } else {
+    if (resultado.accionJugador) {
+      pasos.push({
+        tipo: "ACCION_JUGADOR",
+        accion: resultado.accionJugador,
+        esPrimero: true,
+      });
+    }
+    if (resultado.accionRival) {
+      pasos.push({
+        tipo: "ACCION_RIVAL",
+        accion: resultado.accionRival,
+        esPrimero: false,
+      });
+    }
+  }
+
+  if (resultado.efectosFinDeTurno && resultado.efectosFinDeTurno.length > 0) {
+    for (const efecto of resultado.efectosFinDeTurno) {
+      pasos.push({ tipo: "DOT", efecto });
+    }
+  }
+
+  return pasos;
 }

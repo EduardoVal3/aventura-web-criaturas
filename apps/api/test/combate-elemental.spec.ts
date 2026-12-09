@@ -854,5 +854,59 @@ describe('Motor de Combate Táctico y Afinidades Elementales (Subfase 10k)', () 
       assert.strictEqual(resHielo.accionJugador?.multiplicadorAfinidad, 0.75);
       assert.strictEqual(resHielo.accionJugador?.efectividad, 'DESVENTAJA');
     });
+
+    it('reporta hpRestanteAtacante, curacionRealizada y mensajes por acción según prioridad de velocidad', () => {
+      const aliadaLentaConDrenaje = crearAliada({
+        velocidad: 10,
+        hpActual: 80,
+        hpMaximo: 100,
+        movimientos: [
+          {
+            nombre: 'Mordisco Sifón',
+            poder: 20,
+            tipoAccion: 'Ataque melé',
+            efecto: 'DRENAJE',
+            elemento: 'sombra',
+          },
+        ],
+      });
+      const rivalRapido = crearRival({
+        velocidad: 25,
+        hpActual: 100,
+        hpMaximo: 100,
+        movimientos: [
+          {
+            nombre: 'Embestida Veloz',
+            poder: 15,
+            tipoAccion: 'Ataque melé',
+            efecto: null,
+            elemento: 'fisico',
+          },
+        ],
+      });
+
+      const res = resolverRonda(
+        aliadaLentaConDrenaje,
+        rivalRapido,
+        estadoVacio('aliada-1'),
+        { indiceMovimiento: 0 },
+        new GeneradorAleatorioFijo([0.0, 0.5, 0.5]),
+      );
+
+      assert.strictEqual(res.rivalActuoPrimero, true, 'Rival más rápido debe actuar primero');
+      assert.ok(res.accionRival, 'Debe existir acción del rival');
+      assert.ok(res.accionJugador, 'Debe existir acción del jugador tras sobrevivir');
+      assert.strictEqual(res.accionRival!.curacionRealizada, 0);
+      assert.strictEqual(res.accionRival!.hpRestanteAtacante, 100);
+      assert.ok((res.accionRival!.mensajes?.length ?? 0) >= 1, 'Acción rival debe incluir sus mensajes propios');
+
+      assert.ok((res.accionJugador!.curacionRealizada ?? 0) > 0, 'Drenaje debe reportar curación realizada en ese paso');
+      assert.strictEqual(
+        res.accionJugador!.hpRestanteAtacante,
+        res.accionRival!.hpRestanteRival + res.accionJugador!.curacionRealizada!,
+        'HP restante del atacante debe reflejar el HP post-golpe rival más la curación del drenaje',
+      );
+      assert.ok((res.accionJugador!.mensajes?.length ?? 0) >= 1, 'Acción jugador debe incluir sus mensajes propios');
+    });
   });
 });

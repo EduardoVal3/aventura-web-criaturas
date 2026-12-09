@@ -328,3 +328,9 @@ Se comprobó formalmente en pruebas automatizadas que $\text{xpRequerida}(n+1) >
 | **INV-04** | Daño mínimo no nulo garantizado ($\text{danoFinal} \ge 1$) | Verificado (Fase 7a) |
 | **INV-05** | Progresión monótona creciente de XP ($\text{xpRequerida}(n+1) > \text{xpRequerida}(n)$) | Verificado (Fase 7c) |
 
+### 10.1 Prioridad por velocidad efectiva y reporte secuencial por acción
+En cada ronda de ataque, el motor autoritativo (`motor-combate.ts`) determina el orden estricto de ejecución comparando la **velocidad efectiva** de ambas criaturas:
+- $\text{velEfectiva} = \max(1, \lfloor 0.5 \times \text{velocidad} \rfloor)$ únicamente cuando la criatura sufre **`ESCARCHA`** o **`ENREDO`**; en cualquier otro caso conserva su stat `velocidad`.
+- El rival actúa primero solo si $\text{velEfectivaRival} > \text{velEfectivaAliada}$; ante empate, la prioridad favorece al jugador (`rivalActuoPrimero = false`).
+- Cada `AccionResultado` reporta además `hpRestanteAtacante`, `curacionRealizada` y sus `mensajes` propios de ese paso, permitiendo que el cliente reproduzca animaciones, impactos, drenajes/curaciones, barras de HP y narración en orden estrictamente secuencial sin desincronización.
+

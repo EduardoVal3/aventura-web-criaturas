@@ -335,12 +335,15 @@ export interface AccionCombate {
   danoCausado: number;
   hpRestanteRival?: number;
   hpRestanteAliado?: number;
+  hpRestanteAtacante?: number;
+  curacionRealizada?: number;
   efectividad?: EtiquetaEfectividad;
   multiplicadorAfinidad?: number;
   danoAbsorbido?: number;
   estadoAplicado?: CodigoEstado | null;
-  perdioTurno?: boolean;
+  perdioTurno?: CodigoEstado | boolean | null;
   esInsignia?: boolean;
+  mensajes?: string[];
 }
 
 export interface ProgresoVictoria {

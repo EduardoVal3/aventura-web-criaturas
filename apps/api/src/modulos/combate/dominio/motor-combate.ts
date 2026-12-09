@@ -846,12 +846,15 @@ export interface AccionResultado {
   elementoMovimiento?: string;
   danoCausado: number;
   hpRestanteRival: number;
+  hpRestanteAtacante?: number;
+  curacionRealizada?: number;
   efectividad: EtiquetaEfectividad;
   multiplicadorAfinidad: number;
   danoAbsorbido: number;
   estadoAplicado: CodigoEstado | null;
   perdioTurno: CodigoEstado | null;
   esInsignia: boolean;
+  mensajes?: string[];
 }
 
 export interface EfectoFinDeTurno {
@@ -973,23 +976,27 @@ export function resolverRonda(
 
   function ejecutarTurnoJugador() {
     if (accionJugador === null) return;
+    const inicioMensajes = mensajes.length;
     const esInsignia = accionJugador.indiceMovimiento === 3;
     if (esInsignia) jugadorEjecutoInsignia = true;
 
     const bloqueoTurno = evaluarControlDeTurno(estadosAliada, 'Tu criatura');
     if (bloqueoTurno) {
+      mensajes.push(bloqueoTurno.mensaje);
       accionJugadorResultado = {
         movimiento: 'Turno perdido',
         danoCausado: 0,
         hpRestanteRival: hpRival,
+        hpRestanteAtacante: hpAliada,
+        curacionRealizada: 0,
         efectividad: 'NEUTRAL',
         multiplicadorAfinidad: 1.0,
         danoAbsorbido: 0,
         estadoAplicado: null,
         perdioTurno: bloqueoTurno.codigo,
         esInsignia,
+        mensajes: mensajes.slice(inicioMensajes),
       };
-      mensajes.push(bloqueoTurno.mensaje);
       return;
     }
 
@@ -1119,6 +1126,7 @@ export function resolverRonda(
     }
 
     // 6. Mecánicas de Drenaje, Regeneración, Purificación y Aceleración de Agilidad (VEL_UP)
+    let curacionRealizada = 0;
     if (mov.efecto === 'VEL_UP') {
       const resonanciaPrevia = resonanciaAliada;
       resonanciaAliada = Math.min(100, resonanciaAliada + 15);
@@ -1133,6 +1141,7 @@ export function resolverRonda(
       const hpPrevioAliada = hpAliada;
       hpAliada = Math.min(aliada.hpMaximo, hpAliada + curacionDrenaje);
       const drenadoReal = hpAliada - hpPrevioAliada;
+      curacionRealizada += drenadoReal;
       if (drenadoReal > 0) {
         mensajes.push(`¡Tu criatura drenó vitalidad y recuperó ${drenadoReal} PV!`);
       }
@@ -1141,6 +1150,7 @@ export function resolverRonda(
       const hpPrevioAliada = hpAliada;
       hpAliada = Math.min(aliada.hpMaximo, hpAliada + curacionRegen);
       const curadoReal = hpAliada - hpPrevioAliada;
+      curacionRealizada += curadoReal;
       if (curadoReal > 0) {
         mensajes.push(`¡Tu criatura canalizó energía vital y regeneró ${curadoReal} PV!`);
       }
@@ -1154,6 +1164,7 @@ export function resolverRonda(
       const hpPrevioAliada = hpAliada;
       hpAliada = Math.min(aliada.hpMaximo, hpAliada + curacionLuz);
       const curadoLuz = hpAliada - hpPrevioAliada;
+      curacionRealizada += curadoLuz;
       if (curadoLuz > 0) {
         mensajes.push(`¡La luz estelar restauró ${curadoLuz} PV a tu criatura!`);
       }
@@ -1164,6 +1175,8 @@ export function resolverRonda(
       elementoMovimiento: elementoAtaque,
       danoCausado: danoBase,
       hpRestanteRival: hpRival,
+      hpRestanteAtacante: hpAliada,
+      curacionRealizada,
       efectividad,
       multiplicadorAfinidad: multAfinidad,
       danoAbsorbido,
@@ -1214,23 +1227,28 @@ export function resolverRonda(
       }
     }
     mensajes.push(msg);
+    accionJugadorResultado.mensajes = mensajes.slice(inicioMensajes);
   }
 
   function ejecutarTurnoRival() {
+    const inicioMensajes = mensajes.length;
     const bloqueoTurno = evaluarControlDeTurno(estadosRival, 'El rival');
     if (bloqueoTurno) {
+      mensajes.push(bloqueoTurno.mensaje);
       accionRivalResultado = {
         movimiento: 'Turno perdido',
         danoCausado: 0,
         hpRestanteRival: hpAliada,
+        hpRestanteAtacante: hpRival,
+        curacionRealizada: 0,
         efectividad: 'NEUTRAL',
         multiplicadorAfinidad: 1.0,
         danoAbsorbido: 0,
         estadoAplicado: null,
         perdioTurno: bloqueoTurno.codigo,
         esInsignia: false,
+        mensajes: mensajes.slice(inicioMensajes),
       };
-      mensajes.push(bloqueoTurno.mensaje);
       return;
     }
 
@@ -1352,6 +1370,7 @@ export function resolverRonda(
     }
 
     // 6. Mecánicas de Drenaje, Regeneración, Purificación y Aceleración de Agilidad del Rival
+    let curacionRealizadaRival = 0;
     if (mov.efecto === 'VEL_UP') {
       mensajes.push(`¡El rival aceleró sus reflejos con agilidad extrema!`);
     } else if (mov.efecto === 'DRENAJE' && danoBase > 0) {
@@ -1359,6 +1378,7 @@ export function resolverRonda(
       const hpPrevioRival = hpRival;
       hpRival = Math.min(rival.hpMaximo, hpRival + curacionDrenaje);
       const drenadoReal = hpRival - hpPrevioRival;
+      curacionRealizadaRival += drenadoReal;
       if (drenadoReal > 0) {
         mensajes.push(`¡El rival drenó vitalidad y recuperó ${drenadoReal} PV!`);
       }
@@ -1367,6 +1387,7 @@ export function resolverRonda(
       const hpPrevioRival = hpRival;
       hpRival = Math.min(rival.hpMaximo, hpRival + curacionRegen);
       const curadoReal = hpRival - hpPrevioRival;
+      curacionRealizadaRival += curadoReal;
       if (curadoReal > 0) {
         mensajes.push(`¡El rival canalizó energía vital y regeneró ${curadoReal} PV!`);
       }
@@ -1377,7 +1398,13 @@ export function resolverRonda(
         mensajes.push(`¡Un resplandor místico purificó todas las aflicciones del rival!`);
       }
       const curacionLuz = Math.max(1, Math.floor(rival.hpMaximo * 0.15));
+      const hpPrevioRival = hpRival;
       hpRival = Math.min(rival.hpMaximo, hpRival + curacionLuz);
+      const curadoLuz = hpRival - hpPrevioRival;
+      curacionRealizadaRival += curadoLuz;
+      if (curadoLuz > 0) {
+        mensajes.push(`¡La luz estelar restauró ${curadoLuz} PV al rival!`);
+      }
     }
 
     accionRivalResultado = {
@@ -1385,6 +1412,8 @@ export function resolverRonda(
       elementoMovimiento: elementoAtaqueRival,
       danoCausado: danoBase,
       hpRestanteRival: hpAliada,
+      hpRestanteAtacante: hpRival,
+      curacionRealizada: curacionRealizadaRival,
       efectividad,
       multiplicadorAfinidad: multAfinidad,
       danoAbsorbido,
@@ -1435,6 +1464,7 @@ export function resolverRonda(
       }
     }
     mensajes.push(msg);
+    accionRivalResultado.mensajes = mensajes.slice(inicioMensajes);
   }
 
   if (rivalActuaPrimero) {

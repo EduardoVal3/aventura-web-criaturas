@@ -6,13 +6,13 @@ Este capítulo cierra la **Fase 12 (Entrega Final y Consolidación)** de *Aethel
 
 ## 1. Resumen Integral de Calidad y Pruebas Automatizadas
 
-Al cierre de la versión **`1.0.1`** (consolidación documental sobre **`version-1.0.0`**), el proyecto supera **268 pruebas automatizadas** sin fallos y compilación estricta en ambos paquetes:
+Al cierre de la versión **`1.0.1`** (consolidación documental y sincronización secuencial de combate sobre **`version-1.0.0`**), el proyecto alcanza **298 pruebas automatizadas** sin fallos y compilación estricta en ambos paquetes:
 
 | Capa / Suite | Comando reproducible | Resultado verificado |
 | :--- | :--- | :--- |
-| Pruebas unitarias Back-End (`apps/api`) | `pnpm --filter api test` | **134 / 134 aprobadas** (42 suites, 0 fallos) |
+| Pruebas unitarias Back-End (`apps/api`) | `pnpm --filter api test` | **147 / 147 aprobadas** (44 suites, 0 fallos) |
 | Pruebas E2E Back-End + Seguridad `S-1`..`S-7` | `pnpm --filter api test:e2e` | **24 / 24 aprobadas** (10 suites, 0 fallos) |
-| Pruebas unitarias Front-End (`apps/web`, incluye `8bitcn/ui`, assets, despliegue y gateway) | `pnpm --filter web test` | **110 / 110 aprobadas** (0 fallos) |
+| Pruebas unitarias Front-End (`apps/web`, incluye `8bitcn/ui`, combate secuencial, VFX, assets, despliegue y gateway) | `pnpm --filter web test` | **127 / 127 aprobadas** (0 fallos) |
 | Compilación TypeScript + Vite Front-End | `pnpm --filter web build` | **Exitosa** (`tsc -b && vite build`) |
 | Linter estático Front-End | `pnpm --filter web lint` | **0 errores** (`oxlint`) |
 | Compilación Back-End NestJS + Prisma | `pnpm --filter api build` | **Exitosa** (`prisma generate && nest build`) |
@@ -89,7 +89,7 @@ Para presentar sin depender del Wi-Fi del aula ni de arranques en frío (*cold s
 | **2** | Creación de personaje, mundo de Aethelgard, mapa topológico y desbloqueo territorial (`M-PJ`, `M-MUN`, `M-PRO`) | `mundo.service.ts`, `progreso.service.ts`, `PantallaHubUbicacion.tsx` |
 | **3** | Integración externa Open5e SRD 5.2, fallback local y Bestiario Canónico de 30 criaturas (`M-CRI`, `Anexo A`) | `adaptador-criaturas-externas.service.ts`, `bestiario-canonico.ts`, `seed.ts` |
 | **4** | Motor de exploración probabilística, `SelectorPonderado` inyectable y creación de encuentros (`M-EXP`, `M-ENC`) | `exploracion.service.ts`, `selector-ponderado.util.ts`, `PantallaExploracion.tsx` |
-| **5** | Motor de combate por turnos, matriz elemental 6×6, 51 efectos, Resonancia y bloqueo `FOR UPDATE` (`M-COM`) | `motor-combate.ts`, `combate.service.ts`, `PantallaCombate.tsx` |
+| **5** | Motor de combate por turnos, matriz elemental 8×8, 12 estados autoritativos, prioridad por velocidad, Resonancia y bloqueo `FOR UPDATE` (`M-COM`) | `motor-combate.ts`, `combate.service.ts`, `PantallaCombate.tsx` |
 | **6** | Fórmula de captura (`INV-02`), regla de equipo máx. 6 (`A-6`) e intercambio atómico con almacén (`M-CAP`, `M-EQU`) | `captura.service.ts`, `equipo.service.ts`, `PantallaEquipo.tsx` |
 | **7** | Economía, tienda por lotes (`S-4`), inventario (`INV-03`) y santuario de curación (`M-INV`, `M-CUR`) | `tienda.service.ts`, `inventario.service.ts`, `curacion.service.ts` |
 | **8** | Catálogo, historial, auditoría **`8bitcn/ui` (`X-UI +3`)**, **API Gateway Kong DB-less (`X-API +2`)** y pruebas automatizadas | `kong/kong.yml.plantilla`, `docker-compose.yml`, `apiHttp.ts`, `scripts/verificar-gateway.mjs` |

@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import {
   construirSlotsTacticos,
   construirSecuenciaRonda,
+  calcularTiemposAccionCombate,
+  TIEMPOS_COMBATE,
   bloquesResonancia,
   describirEstado,
   describirEfectividadMultiplicador,
@@ -218,4 +220,62 @@ test("construirSecuenciaRonda ordena estrictamente por velocidad del servidor y 
   });
   assert.equal(seqKoRivalPrimero.length, 1);
   assert.equal(seqKoRivalPrimero[0]?.tipo, "ACCION_RIVAL");
+});
+
+test("calcularTiemposAccionCombate respeta la duracion del VFX, el retraso de barra HP y el margen entre ataques", () => {
+  // Margen claro entre ataques y retraso antes de mover la barra de HP
+  assert.ok(TIEMPOS_COMBATE.margenEntreAtaquesMs >= 800);
+  assert.ok(TIEMPOS_COMBATE.retrasoImpactoHpMs > 0);
+  assert.equal(
+    TIEMPOS_COMBATE.momentoImpactoEmbestidaMs +
+      (TIEMPOS_COMBATE.duracionEmbestidaMs - TIEMPOS_COMBATE.momentoImpactoEmbestidaMs),
+    TIEMPOS_COMBATE.duracionEmbestidaMs,
+  );
+
+  // Ataque cuerpo a cuerpo regular: sin proyectil y fase de impacto >= minimo
+  const melee = calcularTiemposAccionCombate({
+    tieneProyectil: false,
+    sobreLanzador: false,
+    esInsignia: false,
+    duracionImpactoMs: 650,
+  });
+  assert.equal(melee.duracionProyectilMs, null);
+  assert.equal(melee.momentoImpactoEmbestidaMs + melee.recuperacionEmbestidaMs, TIEMPOS_COMBATE.duracionEmbestidaMs);
+  assert.ok(melee.duracionFaseImpactoMs >= TIEMPOS_COMBATE.minimoFaseImpactoMs);
+  assert.ok(melee.duracionFaseImpactoMs >= 650 + TIEMPOS_COMBATE.margenPostVfxMs);
+
+  // Ataque elemental con proyectil y VFX largo: espera la duracion completa del VFX + margen
+  const elemental = calcularTiemposAccionCombate({
+    tieneProyectil: true,
+    sobreLanzador: false,
+    esInsignia: false,
+    esRivalRapidoPrimero: true,
+    duracionImpactoMs: 940,
+  });
+  assert.equal(elemental.duracionProyectilMs, TIEMPOS_COMBATE.duracionProyectilRegularMs);
+  assert.ok(elemental.preparacionMs > melee.preparacionMs);
+  assert.equal(elemental.duracionFaseImpactoMs, 940 + TIEMPOS_COMBATE.margenPostVfxMs);
+
+  // Movimiento Insignia con impacto doble: usa el VFX mas largo
+  const insignia = calcularTiemposAccionCombate({
+    tieneProyectil: true,
+    sobreLanzador: false,
+    esInsignia: true,
+    duracionImpactoMs: 1150,
+    duracionImpactoExtraMs: 1050,
+  });
+  assert.equal(insignia.duracionProyectilMs, TIEMPOS_COMBATE.duracionProyectilInsigniaMs);
+  assert.equal(insignia.preparacionMs, TIEMPOS_COMBATE.preparacionInsigniaMs);
+  assert.equal(insignia.duracionFaseImpactoMs, 1150 + TIEMPOS_COMBATE.margenPostVfxMs);
+
+  // Habilidad sobre lanzador: nunca lanza proyectil y retrasa la actualizacion de HP/estado
+  const soporte = calcularTiemposAccionCombate({
+    tieneProyectil: true,
+    sobreLanzador: true,
+    esInsignia: false,
+    duracionImpactoMs: 920,
+  });
+  assert.equal(soporte.duracionProyectilMs, null);
+  assert.equal(soporte.retrasoHpMs, TIEMPOS_COMBATE.retrasoCanalizacionPropiaMs);
+  assert.equal(soporte.duracionFaseImpactoMs, 920 + TIEMPOS_COMBATE.margenPostVfxMs);
 });

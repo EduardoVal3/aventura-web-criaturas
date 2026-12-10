@@ -692,3 +692,95 @@ export function construirSecuenciaRonda(
 
   return pasos;
 }
+
+/**
+ * Tiempos base (ms) de la coreografía secuencial de combate.
+ * Garantizan margen claro entre ataques y que la barra de HP solo cambie
+ * tras la ejecución visual del ataque y el impacto del VFX.
+ */
+export const TIEMPOS_COMBATE = Object.freeze({
+  pausaInicioRondaMs: 180,
+  margenEntreAtaquesMs: 900,
+  margenAntesDeDotMs: 700,
+  margenAntesContraataqueMs: 900,
+  pausaCierreRondaMs: 550,
+  preparacionRegularMs: 520,
+  preparacionRivalRapidoMs: 640,
+  preparacionInsigniaMs: 760,
+  duracionEmbestidaMs: 420,
+  momentoImpactoEmbestidaMs: 200,
+  duracionProyectilRegularMs: 440,
+  duracionProyectilInsigniaMs: 520,
+  retrasoCanalizacionPropiaMs: 380,
+  retrasoImpactoHpMs: 220,
+  duracionBarraHpMs: 420,
+  retrasoCuracionSecundariaMs: 220,
+  duracionBarraCuracionSecundariaMs: 360,
+  margenPostVfxMs: 160,
+  minimoFaseImpactoMs: 920,
+  duracionTurnoPerdidoMs: 1100,
+  preparacionDotMs: 320,
+  retrasoDotHpMs: 180,
+  duracionBarraDotMs: 360,
+  minimoFaseDotMs: 760,
+});
+
+export interface PlanTiemposAccion {
+  preparacionMs: number;
+  duracionProyectilMs: number | null;
+  momentoImpactoEmbestidaMs: number;
+  recuperacionEmbestidaMs: number;
+  retrasoHpMs: number;
+  duracionVfxMs: number;
+  duracionFaseImpactoMs: number;
+}
+
+/**
+ * Calcula los tiempos sincronizados de una acción individual a partir de su plan VFX.
+ * Asegura que la fase de impacto siempre respete la duración real del efecto visual
+ * antes de dar paso al margen entre ataques.
+ */
+export function calcularTiemposAccionCombate(entrada: {
+  tieneProyectil: boolean;
+  sobreLanzador: boolean;
+  esInsignia: boolean;
+  esRivalRapidoPrimero?: boolean;
+  duracionImpactoMs: number;
+  duracionImpactoExtraMs?: number;
+}): PlanTiemposAccion {
+  const preparacionMs = entrada.esInsignia
+    ? TIEMPOS_COMBATE.preparacionInsigniaMs
+    : entrada.esRivalRapidoPrimero
+      ? TIEMPOS_COMBATE.preparacionRivalRapidoMs
+      : TIEMPOS_COMBATE.preparacionRegularMs;
+
+  const duracionProyectilMs =
+    !entrada.sobreLanzador && entrada.tieneProyectil
+      ? entrada.esInsignia
+        ? TIEMPOS_COMBATE.duracionProyectilInsigniaMs
+        : TIEMPOS_COMBATE.duracionProyectilRegularMs
+      : null;
+
+  const duracionVfxMs = Math.max(
+    entrada.duracionImpactoMs,
+    entrada.duracionImpactoExtraMs ?? 0,
+  );
+
+  const duracionFaseImpactoMs = Math.max(
+    TIEMPOS_COMBATE.minimoFaseImpactoMs,
+    duracionVfxMs + TIEMPOS_COMBATE.margenPostVfxMs,
+  );
+
+  return {
+    preparacionMs,
+    duracionProyectilMs,
+    momentoImpactoEmbestidaMs: TIEMPOS_COMBATE.momentoImpactoEmbestidaMs,
+    recuperacionEmbestidaMs:
+      TIEMPOS_COMBATE.duracionEmbestidaMs - TIEMPOS_COMBATE.momentoImpactoEmbestidaMs,
+    retrasoHpMs: entrada.sobreLanzador
+      ? TIEMPOS_COMBATE.retrasoCanalizacionPropiaMs
+      : TIEMPOS_COMBATE.retrasoImpactoHpMs,
+    duracionVfxMs,
+    duracionFaseImpactoMs,
+  };
+}

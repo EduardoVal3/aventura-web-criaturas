@@ -33,7 +33,9 @@ import {
   type CriaturaEquipo,
   type CriaturaCapturada,
   type AccionCombate,
+  type CodigoEstado,
   type EfectoFinDeTurno,
+  type EstadoActivo,
   ErrorApi,
 } from "@/api";
 import {
@@ -88,6 +90,8 @@ import {
 import {
   construirSlotsTacticos,
   construirSecuenciaRonda,
+  calcularTiemposAccionCombate,
+  TIEMPOS_COMBATE,
   describirEfectividadMultiplicador,
   sonidoDeGolpe,
   resolverBadgeEfectoMovimiento,
@@ -190,6 +194,16 @@ export function PantallaCombate() {
   const [esPlaceholderAliado, setEsPlaceholderAliado] = useState(false);
   const refVfxArena = useRef<ControladorVfxCombate | null>(null);
   const montadoRef = useRef(true);
+  const hpAliadoRef = useRef(0);
+  const hpRivalRef = useRef(0);
+
+  useEffect(() => {
+    if (aliado) hpAliadoRef.current = aliado.hpActual;
+  }, [aliado]);
+
+  useEffect(() => {
+    if (rival) hpRivalRef.current = rival.hpActual;
+  }, [rival]);
 
   useEffect(() => {
     montadoRef.current = true;
@@ -436,211 +450,478 @@ export function PantallaCombate() {
       window.setTimeout(resolver, ms);
     });
 
+  const esperarRestanteDesde = async (inicioMs: number, minimoMs: number) => {
+    const restante = minimoMs - (performance.now() - inicioMs);
+    if (restante > 0) {
+      await esperar(restante);
+    }
+  };
+
   const agregarMensajesBitacora = (nuevos?: string[] | null) => {
     if (!nuevos || nuevos.length === 0) return;
     setBitacoraCombate((prev) => [...[...nuevos].reverse(), ...prev]);
   };
 
-  // Auxiliar unificado para animar ataque rival y efectos fin de turno (DoT) en secuencia estricta
-  const animarAccionRival = async (
-    contraataque: AccionCombate,
-    opciones?: {
-      esPrimero?: boolean;
-      pausaInicialMs?: number;
-      nombreRival?: string;
-    },
+  // Interpola la barra y contador de HP paso a paso para sincronizarlos con el impacto visual
+  const animarCambioHp = async (
+    objetivo: "aliado" | "rival",
+    hpDestino: number,
+    duracionMs: number = TIEMPOS_COMBATE.duracionBarraHpMs,
   ) => {
-    const nombreRival = opciones?.nombreRival ?? rival?.nombre ?? "El rival";
-    const pausaInicial = opciones?.pausaInicialMs ?? 360;
-    if (pausaInicial > 0) {
-      await esperar(pausaInicial);
-      if (!montadoRef.current) return;
+    const refActual = objetivo === "aliado" ? hpAliadoRef : hpRivalRef;
+    const aplicarHp = (valor: number) => {
+      if (objetivo === "aliado") {
+        setAliado((prev) =>
+          prev
+            ? { ...prev, hpActual: Math.max(0, Math.min(prev.hpMaximo, valor)) }
+            : null,
+        );
+      } else {
+        setRival((prev) =>
+          prev
+            ? { ...prev, hpActual: Math.max(0, Math.min(prev.hpMaximo, valor)) }
+            : null,
+        );
+      }
+    };
+    const hpInicio = refActual.current;
+    const destinoSeguro = Math.max(0, Math.round(hpDestino));
+    const delta = destinoSeguro - hpInicio;
+
+    if (delta === 0) {
+      refActual.current = destinoSeguro;
+      aplicarHp(destinoSeguro);
+      return;
     }
 
-    if (contraataque.perdioTurno) {
-      setAvisoTurno({ texto: `${nombreRival} perdió su turno`, tono: "estado" });
+    const pasos = Math.min(Math.abs(delta), Math.max(4, Math.round(duracionMs / 40)));
+    const intervaloMs = Math.max(24, Math.round(duracionMs / pasos));
+
+    for (let i = 1; i <= pasos; i++) {
+      await esperar(intervaloMs);
+      if (!montadoRef.current) return;
+      const valor =
+        i === pasos
+          ? destinoSeguro
+          : Math.round(hpInicio + (delta * i) / pasos);
+      refActual.current = valor;
+      aplicarHp(valor);
+    }
+  };
+
+  const revelarEstadoSiAplica = (
+    ladoObjetivoEstado: "aliado" | "rival",
+    codigo?: CodigoEstado | null,
+    estadosRonda?: { aliada?: EstadoActivo[]; rival?: EstadoActivo[] },
+  ) => {
+    if (!codigo || !estadosRonda) return;
+    const listaFinal =
+      ladoObjetivoEstado === "aliado" ? estadosRonda.aliada : estadosRonda.rival;
+    const encontrado = listaFinal?.find((e) => e.codigo === codigo);
+    if (!encontrado) return;
+    if (ladoObjetivoEstado === "aliado") {
+      setAliado((prev) => {
+        if (!prev) return null;
+        const previos = prev.estados ?? [];
+        return {
+          ...prev,
+          estados: [...previos.filter((e) => e.codigo !== codigo), encontrado],
+        };
+      });
+    } else {
+      setRival((prev) => {
+        if (!prev) return null;
+        const previos = prev.estados ?? [];
+        return {
+          ...prev,
+          estados: [...previos.filter((e) => e.codigo !== codigo), encontrado],
+        };
+      });
+    }
+  };
+
+  // Coreografía unificada de acción (aliado o rival): anuncio -> ejecución -> impacto VFX -> HP sincronizado -> asentamiento
+  const animarAccionCombate = async (
+    ladoAtacante: "aliado" | "rival",
+    accion: AccionCombate,
+    opciones?: {
+      esPrimero?: boolean;
+      esContraataque?: boolean;
+      nombreAtacante?: string;
+      movimientoMeta?: {
+        nombre?: string;
+        elemento?: string;
+        efecto?: string | null;
+        tipoAccion?: string;
+        slot?: number;
+      } | null;
+      afinidadAtacante?: string;
+      movimientoIndice?: number;
+      estadosRonda?: { aliada?: EstadoActivo[]; rival?: EstadoActivo[] };
+    },
+  ) => {
+    const esAliado = ladoAtacante === "aliado";
+    const ladoObjetivo: "aliado" | "rival" = esAliado ? "rival" : "aliado";
+    const nombreAtacante =
+      opciones?.nombreAtacante ??
+      (esAliado ? aliado?.nombre ?? "Tu criatura" : rival?.nombre ?? "El rival");
+
+    const setAnimAtacante = esAliado ? setAnimacionAliado : setAnimacionRival;
+    const setAnimObjetivo = esAliado ? setAnimacionRival : setAnimacionAliado;
+    const setDanoObjetivo = esAliado ? setDanoFlotanteRival : setDanoFlotanteAliado;
+    const setEtiquetaObjetivo = esAliado
+      ? setEtiquetaFlotanteRival
+      : setEtiquetaFlotanteAliado;
+    const setCuracionAtacante = esAliado
+      ? setCuracionFlotanteAliado
+      : setCuracionFlotanteRival;
+
+    if (accion.perdioTurno) {
+      setAvisoTurno({ texto: `${nombreAtacante} perdió su turno`, tono: "estado" });
       reproducirSonido("error");
       agregarMensajesBitacora(
-        contraataque.mensajes?.length
-          ? contraataque.mensajes
-          : [`${nombreRival} perdió su turno.`],
+        accion.mensajes?.length
+          ? accion.mensajes
+          : [`${nombreAtacante} perdió su turno.`],
       );
-      await esperar(650);
+      await esperar(TIEMPOS_COMBATE.duracionTurnoPerdidoMs);
       if (!montadoRef.current) return;
       setAvisoTurno(null);
       return;
     }
 
-    const planVfxRival = resolverVfxAtaque({
-      nombre: contraataque.movimiento,
-      elemento: contraataque.elementoMovimiento ?? rival?.afinidad,
-      estadoAplicado: contraataque.estadoAplicado,
-      esInsignia: Boolean(contraataque.esInsignia),
-      multiplicadorAfinidad: contraataque.multiplicadorAfinidad,
+    const movMeta = opciones?.movimientoMeta;
+    const sinDanoAlObjetivo =
+      accion.danoCausado <= 0 && (accion.danoAbsorbido ?? 0) <= 0;
+    const efectoInferidoRival =
+      !esAliado && sinDanoAlObjetivo
+        ? accion.estadoAplicado === "BASTION"
+          ? "BASTION"
+          : (accion.curacionRealizada ?? 0) > 0
+            ? "REGENERACION"
+            : undefined
+        : undefined;
+
+    const planVfx = resolverVfxAtaque({
+      nombre: movMeta?.nombre ?? accion.movimiento,
+      elemento:
+        accion.elementoMovimiento ??
+        movMeta?.elemento ??
+        opciones?.afinidadAtacante ??
+        (esAliado ? aliado?.afinidad : rival?.afinidad),
+      efecto: movMeta?.efecto ?? efectoInferidoRival,
+      estadoAplicado: accion.estadoAplicado,
+      tipoAccion: movMeta?.tipoAccion ?? (efectoInferidoRival ? "ESTADO" : undefined),
+      slot:
+        movMeta?.slot ??
+        (typeof opciones?.movimientoIndice === "number"
+          ? opciones.movimientoIndice + 1
+          : undefined),
+      esInsignia: Boolean(accion.esInsignia || opciones?.movimientoIndice === 3),
+      multiplicadorAfinidad: accion.multiplicadorAfinidad,
     });
 
-    setAvisoTurno({
-      texto: opciones?.esPrimero
-        ? `¡Más rápido! ${nombreRival} usa ${contraataque.movimiento}`
-        : `${nombreRival} usa ${contraataque.movimiento}`,
-      tono: "rival",
+    const tiempos = calcularTiemposAccionCombate({
+      tieneProyectil: Boolean(planVfx.proyectil),
+      sobreLanzador: planVfx.sobreLanzador,
+      esInsignia: planVfx.intensidadClimax === "INSIGNIA",
+      esRivalRapidoPrimero: !esAliado && Boolean(opciones?.esPrimero),
+      duracionImpactoMs: planVfx.impacto.duracionMs,
+      duracionImpactoExtraMs: planVfx.impactoExtra?.duracionMs,
     });
-    setAnimacionRival("scale-110 brightness-125");
-    await esperar(300);
-    if (!montadoRef.current) return;
 
-    if (planVfxRival.sobreLanzador) {
-      refVfxArena.current?.reproducirImpacto("rival", planVfxRival.impacto, "rival");
-      if (planVfxRival.impactoExtra) {
-        refVfxArena.current?.reproducirImpacto("rival", planVfxRival.impactoExtra, "rival");
-      }
-      await esperar(340);
-      if (!montadoRef.current) return;
-      setAnimacionRival("");
-    } else {
-      if (planVfxRival.proyectil) {
-        setAnimacionRival("scale-105");
-        refVfxArena.current?.lanzarProyectil("rival", "aliado", planVfxRival.proyectil);
-        await esperar(planVfxRival.proyectil.duracionMs);
-      } else {
-        setAnimacionRival("anim-embestida-rival");
-        await esperar(240);
-      }
-      if (!montadoRef.current) return;
-      setAnimacionRival("");
+    const textoAviso = opciones?.esContraataque
+      ? `${nombreAtacante} contraataca con ${accion.movimiento}`
+      : opciones?.esPrimero
+        ? esAliado
+          ? `${nombreAtacante} usa ${accion.movimiento}`
+          : `¡Más rápido! ${nombreAtacante} usa ${accion.movimiento}`
+        : `${nombreAtacante} responde con ${accion.movimiento}`;
+
+    setAvisoTurno({ texto: textoAviso, tono: esAliado ? "aliado" : "rival" });
+
+    if (planVfx.intensidadClimax === "INSIGNIA") {
+      setClimaxInsignia(true);
+      setZoomArena(true);
     }
 
-    const causaDanoDirecto = !planVfxRival.sobreLanzador || contraataque.danoCausado > 0;
-    reproducirSonido(sonidoDeGolpe(contraataque));
+    // 1. Preparación / aviso legible antes de ejecutar el ataque
+    setAnimAtacante("scale-110 brightness-125");
+    await esperar(tiempos.preparacionMs);
+    if (!montadoRef.current) return;
 
-    if (causaDanoDirecto) {
-      if (!planVfxRival.sobreLanzador) {
-        refVfxArena.current?.reproducirImpacto("aliado", planVfxRival.impacto, "rival");
-        if (planVfxRival.impactoExtra) {
-          refVfxArena.current?.reproducirImpacto("aliado", planVfxRival.impactoExtra, "rival");
-        }
+    const hpObjetivoDestino = esAliado
+      ? accion.hpRestanteRival
+      : accion.hpRestanteAliado;
+    const curacionPaso = accion.curacionRealizada ?? 0;
+    const mensajesAccion = accion.mensajes?.length
+      ? accion.mensajes
+      : [
+          `${nombreAtacante} usó ${accion.movimiento} causando ${accion.danoCausado} de daño.`,
+        ];
+
+    if (planVfx.sobreLanzador) {
+      // 2A. Habilidad defensiva o curativa canalizada sobre el propio lanzador
+      const inicioCanalizacion = performance.now();
+      refVfxArena.current?.reproducirImpacto(ladoAtacante, planVfx.impacto, ladoAtacante);
+      if (planVfx.impactoExtra) {
+        refVfxArena.current?.reproducirImpacto(
+          ladoAtacante,
+          planVfx.impactoExtra,
+          ladoAtacante,
+        );
       }
-      setAnimacionAliado("anim-flash-impacto anim-sacudida");
-      setDanoFlotanteAliado(contraataque.danoCausado);
-      setEtiquetaFlotanteAliado(resolverEtiquetaImpacto(contraataque));
+      reproducirSonido(curacionPaso > 0 ? "exito" : sonidoDeGolpe(accion));
+
+      await esperar(tiempos.retrasoHpMs);
+      if (!montadoRef.current) return;
+
+      setAnimAtacante("");
+      if (planVfx.intensidadClimax === "INSIGNIA") {
+        setClimaxInsignia(false);
+        setZoomArena(false);
+      }
+
+      agregarMensajesBitacora(mensajesAccion);
+      revelarEstadoSiAplica(
+        accion.estadoAplicado === "BASTION" ? ladoAtacante : ladoObjetivo,
+        accion.estadoAplicado,
+        opciones?.estadosRonda,
+      );
+
+      if (curacionPaso > 0) {
+        setCuracionAtacante(curacionPaso);
+      }
+      if (typeof accion.hpRestanteAtacante === "number") {
+        await animarCambioHp(
+          ladoAtacante,
+          accion.hpRestanteAtacante,
+          TIEMPOS_COMBATE.duracionBarraHpMs,
+        );
+        if (!montadoRef.current) return;
+      }
+      if (accion.danoCausado > 0 && typeof hpObjetivoDestino === "number") {
+        setAnimObjetivo("anim-flash-impacto-sacudida");
+        setDanoObjetivo(accion.danoCausado);
+        setEtiquetaObjetivo(resolverEtiquetaImpacto(accion));
+        await animarCambioHp(
+          ladoObjetivo,
+          hpObjetivoDestino,
+          TIEMPOS_COMBATE.duracionBarraHpMs,
+        );
+        if (!montadoRef.current) return;
+      }
+
+      await esperarRestanteDesde(inicioCanalizacion, tiempos.duracionFaseImpactoMs);
+      if (!montadoRef.current) return;
+    } else {
+      // 2B. Ataque ofensivo: proyectil en vuelo o embestida con impacto en el pico de avance
+      let timerLimpiezaEmbestida: number | null = null;
+      if (planVfx.proyectil && tiempos.duracionProyectilMs) {
+        setAnimAtacante("scale-105");
+        refVfxArena.current?.lanzarProyectil(ladoAtacante, ladoObjetivo, {
+          ...planVfx.proyectil,
+          duracionMs: tiempos.duracionProyectilMs,
+        });
+        await esperar(tiempos.duracionProyectilMs);
+        if (!montadoRef.current) return;
+        setAnimAtacante("");
+      } else {
+        setAnimAtacante(esAliado ? "anim-embestida-aliado" : "anim-embestida-rival");
+        await esperar(tiempos.momentoImpactoEmbestidaMs);
+        if (!montadoRef.current) return;
+        timerLimpiezaEmbestida = window.setTimeout(() => {
+          if (montadoRef.current) setAnimAtacante("");
+        }, tiempos.recuperacionEmbestidaMs);
+      }
+
+      // 3. Impacto exacto al conectar el golpe o llegar el proyectil
+      const inicioImpacto = performance.now();
+      refVfxArena.current?.reproducirImpacto(ladoObjetivo, planVfx.impacto, ladoAtacante);
+      if (planVfx.impactoExtra) {
+        refVfxArena.current?.reproducirImpacto(
+          ladoObjetivo,
+          planVfx.impactoExtra,
+          ladoAtacante,
+        );
+      }
+
+      if (planVfx.intensidadClimax === "INSIGNIA") {
+        setClimaxInsignia(false);
+      }
+
+      reproducirSonido(sonidoDeGolpe(accion));
+      setAnimObjetivo("anim-flash-impacto-sacudida");
+
+      if (accion.danoCausado > 0) {
+        setDanoObjetivo(accion.danoCausado);
+        setEtiquetaObjetivo(resolverEtiquetaImpacto(accion));
+      } else if ((accion.danoAbsorbido ?? 0) > 0) {
+        setDanoObjetivo(null);
+        setEtiquetaObjetivo("¡ABSORBIDO!");
+      } else if (accion.estadoAplicado) {
+        setDanoObjetivo(null);
+        setEtiquetaObjetivo(accion.estadoAplicado);
+      }
 
       if (
-        contraataque.efectividad === "VENTAJA" ||
-        contraataque.esInsignia ||
-        (contraataque.multiplicadorAfinidad ?? 1) >= 2.0
+        accion.efectividad === "VENTAJA" ||
+        accion.esInsignia ||
+        (accion.multiplicadorAfinidad ?? 1) >= 2.0
       ) {
         setSacudidaArena(true);
         setZoomArena(true);
+      } else {
+        setZoomArena(false);
       }
-    }
 
-    // Actualizar HP del objetivo (aliado) en el instante exacto del impacto
-    if (typeof contraataque.hpRestanteAliado === "number") {
-      setAliado((prev) =>
-        prev ? { ...prev, hpActual: Math.max(0, contraataque.hpRestanteAliado!) } : null,
-      );
-    }
-
-    // Si el rival drenó/regeneró vida en este movimiento, reflejarlo ahora
-    if ((contraataque.curacionRealizada ?? 0) > 0) {
-      if (!planVfxRival.sobreLanzador) {
-        refVfxArena.current?.reproducirImpacto("rival", resolverVfxCuracion(), "rival");
+      // 4. Esperar el estallido inicial del VFX antes de mover la barra de HP
+      await esperar(tiempos.retrasoHpMs);
+      if (timerLimpiezaEmbestida !== null) {
+        window.clearTimeout(timerLimpiezaEmbestida);
       }
-      setCuracionFlotanteRival(contraataque.curacionRealizada!);
-    }
-    if (typeof contraataque.hpRestanteAtacante === "number") {
-      setRival((prev) =>
-        prev
-          ? {
-              ...prev,
-              hpActual: Math.max(0, Math.min(prev.hpMaximo, contraataque.hpRestanteAtacante!)),
-            }
-          : null,
+      if (!montadoRef.current) return;
+      setAnimAtacante("");
+
+      agregarMensajesBitacora(mensajesAccion);
+
+      if (typeof hpObjetivoDestino === "number") {
+        await animarCambioHp(
+          ladoObjetivo,
+          hpObjetivoDestino,
+          TIEMPOS_COMBATE.duracionBarraHpMs,
+        );
+        if (!montadoRef.current) return;
+      }
+
+      revelarEstadoSiAplica(
+        accion.estadoAplicado === "BASTION" ? ladoAtacante : ladoObjetivo,
+        accion.estadoAplicado,
+        opciones?.estadosRonda,
       );
+
+      // 5. Si el ataque drenó o regeneró vitalidad, mostrar la curación del atacante tras el golpe
+      if (curacionPaso > 0) {
+        await esperar(TIEMPOS_COMBATE.retrasoCuracionSecundariaMs);
+        if (!montadoRef.current) return;
+        reproducirSonido("exito");
+        refVfxArena.current?.reproducirImpacto(
+          ladoAtacante,
+          resolverVfxCuracion(),
+          ladoAtacante,
+        );
+        setCuracionAtacante(curacionPaso);
+        if (typeof accion.hpRestanteAtacante === "number") {
+          await animarCambioHp(
+            ladoAtacante,
+            accion.hpRestanteAtacante,
+            TIEMPOS_COMBATE.duracionBarraCuracionSecundariaMs,
+          );
+          if (!montadoRef.current) return;
+        }
+        await esperar(360);
+        if (!montadoRef.current) return;
+      } else if (typeof accion.hpRestanteAtacante === "number") {
+        await animarCambioHp(
+          ladoAtacante,
+          accion.hpRestanteAtacante,
+          TIEMPOS_COMBATE.duracionBarraCuracionSecundariaMs,
+        );
+        if (!montadoRef.current) return;
+      }
+
+      // 6. Respetar la duración completa del VFX y daño flotante antes de liberar el paso
+      await esperarRestanteDesde(inicioImpacto, tiempos.duracionFaseImpactoMs);
+      if (!montadoRef.current) return;
     }
 
-    agregarMensajesBitacora(
-      contraataque.mensajes?.length
-        ? contraataque.mensajes
-        : [`${nombreRival} usó ${contraataque.movimiento} causando ${contraataque.danoCausado} de daño.`],
-    );
-
-    await esperar(580);
-    if (!montadoRef.current) return;
-
-    setAnimacionAliado("");
-    setDanoFlotanteAliado(null);
-    setEtiquetaFlotanteAliado(null);
-    setCuracionFlotanteRival(null);
+    setAnimAtacante("");
+    setAnimObjetivo("");
+    setDanoObjetivo(null);
+    setEtiquetaObjetivo(null);
+    setCuracionAtacante(null);
     setSacudidaArena(false);
     setZoomArena(false);
+    setClimaxInsignia(false);
     setAvisoTurno(null);
   };
 
   const animarEfectoFinDeTurno = async (efecto: EfectoFinDeTurno) => {
-    await esperar(340);
-    if (!montadoRef.current) return;
-
-    reproducirSonido("dot");
     const vfxDot = resolverVfxPulsoDot(efecto.codigo);
     const nombreEstado = efecto.codigo.toLowerCase();
+    const esAliado = efecto.objetivo === "ALIADA";
+    const ladoObjetivo: "aliado" | "rival" = esAliado ? "aliado" : "rival";
+    const setAnimObjetivo = esAliado ? setAnimacionAliado : setAnimacionRival;
+    const setDanoObjetivo = esAliado ? setDanoFlotanteAliado : setDanoFlotanteRival;
+    const nombreObjetivo = esAliado
+      ? aliado?.nombre ?? "Tu criatura"
+      : rival?.nombre ?? "El rival";
 
-    if (efecto.objetivo === "ALIADA") {
-      setAvisoTurno({
-        texto: `${aliado?.nombre ?? "Tu criatura"} sufre daño por ${nombreEstado}`,
-        tono: "estado",
-      });
-      refVfxArena.current?.reproducirImpacto("aliado", vfxDot);
-      setAnimacionAliado("anim-flash-impacto anim-parpadeo-dano");
-      setDanoFlotanteAliado(efecto.dano);
-      setAliado((prev) =>
-        prev ? { ...prev, hpActual: Math.max(0, efecto.hpRestante) } : null,
-      );
-      agregarMensajesBitacora([
-        `Tu criatura sufre ${efecto.dano} de daño por ${nombreEstado}.`,
-      ]);
-      await esperar(520);
-      if (!montadoRef.current) return;
-      setAnimacionAliado("");
-      setDanoFlotanteAliado(null);
-      setAvisoTurno(null);
-    } else {
-      setAvisoTurno({
-        texto: `${rival?.nombre ?? "El rival"} sufre daño por ${nombreEstado}`,
-        tono: "estado",
-      });
-      refVfxArena.current?.reproducirImpacto("rival", vfxDot);
-      setAnimacionRival("anim-flash-impacto anim-parpadeo-dano");
-      setDanoFlotanteRival(efecto.dano);
-      setRival((prev) =>
-        prev ? { ...prev, hpActual: Math.max(0, efecto.hpRestante) } : null,
-      );
-      agregarMensajesBitacora([
-        `El rival sufre ${efecto.dano} de daño por ${nombreEstado}.`,
-      ]);
-      await esperar(520);
-      if (!montadoRef.current) return;
-      setAnimacionRival("");
-      setDanoFlotanteRival(null);
-      setAvisoTurno(null);
-    }
+    setAvisoTurno({
+      texto: `${nombreObjetivo} sufre daño por ${nombreEstado}`,
+      tono: "estado",
+    });
+    await esperar(TIEMPOS_COMBATE.preparacionDotMs);
+    if (!montadoRef.current) return;
+
+    const inicioDot = performance.now();
+    reproducirSonido("dot");
+    refVfxArena.current?.reproducirImpacto(ladoObjetivo, vfxDot);
+    setAnimObjetivo("anim-flash-impacto-dot");
+    setDanoObjetivo(efecto.dano);
+
+    await esperar(TIEMPOS_COMBATE.retrasoDotHpMs);
+    if (!montadoRef.current) return;
+
+    agregarMensajesBitacora([
+      `${esAliado ? "Tu criatura" : "El rival"} sufre ${efecto.dano} de daño por ${nombreEstado}.`,
+    ]);
+    await animarCambioHp(
+      ladoObjetivo,
+      efecto.hpRestante,
+      TIEMPOS_COMBATE.duracionBarraDotMs,
+    );
+    if (!montadoRef.current) return;
+
+    await esperarRestanteDesde(
+      inicioDot,
+      Math.max(
+        TIEMPOS_COMBATE.minimoFaseDotMs,
+        vfxDot.duracionMs + TIEMPOS_COMBATE.margenPostVfxMs,
+      ),
+    );
+    if (!montadoRef.current) return;
+
+    setAnimObjetivo("");
+    setDanoObjetivo(null);
+    setAvisoTurno(null);
   };
 
   const reproducirContraataqueYDoT = async (
     contraataque: AccionCombate | null | undefined,
     efectosFinDeTurno: EfectoFinDeTurno[] = [],
+    estadosRonda?: { aliada?: EstadoActivo[]; rival?: EstadoActivo[] },
   ) => {
     if (contraataque) {
-      await animarAccionRival(contraataque, { pausaInicialMs: 420 });
+      await esperar(TIEMPOS_COMBATE.margenAntesContraataqueMs);
+      if (!montadoRef.current) return;
+      await animarAccionCombate("rival", contraataque, {
+        esContraataque: true,
+        estadosRonda,
+      });
       if (!montadoRef.current) return;
     }
 
     if (efectosFinDeTurno && efectosFinDeTurno.length > 0) {
       for (const efecto of efectosFinDeTurno) {
+        await esperar(TIEMPOS_COMBATE.margenAntesDeDotMs);
+        if (!montadoRef.current) return;
         await animarEfectoFinDeTurno(efecto);
         if (!montadoRef.current) return;
       }
     }
+
+    await esperar(TIEMPOS_COMBATE.pausaCierreRondaMs);
   };
 
   // Manejador de Ataque con selector de movimientos tácticos
@@ -656,6 +937,7 @@ export function PantallaCombate() {
     const nombreAliado = aliado?.nombre ?? "Tu criatura";
     const nombreRival = rival?.nombre ?? "Rival";
     const afinidadAliadoActual = aliado?.afinidad;
+    const afinidadRivalActual = rival?.afinidad;
 
     try {
       const resultado = await api.atacar({
@@ -664,147 +946,6 @@ export function PantallaCombate() {
         turnoEsperado: encuentro.turno,
       });
       if (!montadoRef.current) return;
-
-      const animarAccionJugador = async (accion: AccionCombate, esPrimero: boolean) => {
-        if (accion.perdioTurno) {
-          setAvisoTurno({ texto: `${nombreAliado} perdió su turno`, tono: "estado" });
-          reproducirSonido("error");
-          agregarMensajesBitacora(
-            accion.mensajes?.length
-              ? accion.mensajes
-              : [`${nombreAliado} perdió su turno.`],
-          );
-          await esperar(650);
-          if (!montadoRef.current) return;
-          setAvisoTurno(null);
-          return;
-        }
-
-        const planVfx = resolverVfxAtaque({
-          nombre: movSeleccionado?.nombre ?? accion.movimiento,
-          elemento:
-            accion.elementoMovimiento ??
-            movSeleccionado?.elemento ??
-            afinidadAliadoActual,
-          efecto: movSeleccionado?.efecto,
-          estadoAplicado: accion.estadoAplicado,
-          tipoAccion: movSeleccionado?.tipoAccion,
-          slot: movSeleccionado?.slot ?? movimientoIndice + 1,
-          esInsignia: Boolean(accion.esInsignia || movimientoIndice === 3),
-          multiplicadorAfinidad: accion.multiplicadorAfinidad,
-        });
-
-        setAvisoTurno({
-          texto: esPrimero
-            ? `${nombreAliado} usa ${accion.movimiento}`
-            : `${nombreAliado} responde con ${accion.movimiento}`,
-          tono: "aliado",
-        });
-
-        if (planVfx.intensidadClimax === "INSIGNIA") {
-          setClimaxInsignia(true);
-          setZoomArena(true);
-        }
-
-        setAnimacionAliado("scale-110 brightness-125");
-        await esperar(260);
-        if (!montadoRef.current) return;
-
-        if (planVfx.sobreLanzador) {
-          refVfxArena.current?.reproducirImpacto("aliado", planVfx.impacto, "aliado");
-          if (planVfx.impactoExtra) {
-            refVfxArena.current?.reproducirImpacto("aliado", planVfx.impactoExtra, "aliado");
-          }
-          await esperar(340);
-          if (!montadoRef.current) return;
-          setAnimacionAliado("");
-        } else {
-          if (planVfx.proyectil) {
-            setAnimacionAliado("scale-105");
-            refVfxArena.current?.lanzarProyectil("aliado", "rival", planVfx.proyectil);
-            await esperar(planVfx.proyectil.duracionMs);
-          } else {
-            setAnimacionAliado("anim-embestida-aliado");
-            await esperar(240);
-          }
-          if (!montadoRef.current) return;
-          setAnimacionAliado("");
-
-          refVfxArena.current?.reproducirImpacto("rival", planVfx.impacto, "aliado");
-          if (planVfx.impactoExtra) {
-            refVfxArena.current?.reproducirImpacto("rival", planVfx.impactoExtra, "aliado");
-          }
-        }
-
-        if (planVfx.intensidadClimax === "INSIGNIA") {
-          setClimaxInsignia(false);
-        }
-
-        const causaDanoDirecto = !planVfx.sobreLanzador || accion.danoCausado > 0;
-        reproducirSonido(sonidoDeGolpe(accion));
-
-        if (causaDanoDirecto) {
-          setAnimacionRival("anim-flash-impacto anim-sacudida");
-          setDanoFlotanteRival(accion.danoCausado);
-          setEtiquetaFlotanteRival(resolverEtiquetaImpacto(accion));
-
-          if (
-            accion.efectividad === "VENTAJA" ||
-            accion.esInsignia ||
-            (accion.multiplicadorAfinidad ?? 1) >= 2.0
-          ) {
-            setSacudidaArena(true);
-            setZoomArena(true);
-          } else {
-            setZoomArena(false);
-          }
-        } else {
-          setZoomArena(false);
-        }
-
-        // Actualizar HP del rival en el instante exacto del impacto (sin sobreescribir estado obsoleto)
-        if (typeof accion.hpRestanteRival === "number") {
-          setRival((prev) =>
-            prev ? { ...prev, hpActual: Math.max(0, accion.hpRestanteRival!) } : null,
-          );
-        }
-
-        // Si el ataque del jugador curó vitalidad (Drenaje/Regeneración/Luz), reflejarlo en este paso
-        const curacionPaso = accion.curacionRealizada ?? 0;
-        if (curacionPaso > 0) {
-          if (!planVfx.sobreLanzador) {
-            refVfxArena.current?.reproducirImpacto("aliado", resolverVfxCuracion(), "aliado");
-          }
-          setCuracionFlotanteAliado(curacionPaso);
-        }
-        if (typeof accion.hpRestanteAtacante === "number") {
-          setAliado((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  hpActual: Math.max(0, Math.min(prev.hpMaximo, accion.hpRestanteAtacante!)),
-                }
-              : null,
-          );
-        }
-
-        agregarMensajesBitacora(
-          accion.mensajes?.length
-            ? accion.mensajes
-            : [`Tu criatura usó ${accion.movimiento} causando ${accion.danoCausado} de daño.`],
-        );
-
-        await esperar(580);
-        if (!montadoRef.current) return;
-
-        setAnimacionRival("");
-        setDanoFlotanteRival(null);
-        setEtiquetaFlotanteRival(null);
-        setCuracionFlotanteAliado(null);
-        setSacudidaArena(false);
-        setZoomArena(false);
-        setAvisoTurno(null);
-      };
 
       // Procesar recompensas de victoria
       const procesarVictoria = () => {
@@ -862,36 +1003,39 @@ export function PantallaCombate() {
 
       // Secuencia cronológica estricta según prioridad de velocidad del servidor
       const pasosRonda = construirSecuenciaRonda(resultado);
-      let primerPasoCompletado = false;
+      if (pasosRonda.length > 0) {
+        await esperar(TIEMPOS_COMBATE.pausaInicioRondaMs);
+      }
 
-      for (const paso of pasosRonda) {
+      for (let i = 0; i < pasosRonda.length; i++) {
         if (!montadoRef.current) return;
+        const paso = pasosRonda[i];
+
+        if (i > 0) {
+          const pausaMargen =
+            paso.tipo === "DOT"
+              ? TIEMPOS_COMBATE.margenAntesDeDotMs
+              : TIEMPOS_COMBATE.margenEntreAtaquesMs;
+          await esperar(pausaMargen);
+          if (!montadoRef.current) return;
+        }
 
         if (paso.tipo === "ACCION_RIVAL") {
-          await animarAccionRival(paso.accion, {
+          await animarAccionCombate("rival", paso.accion, {
             esPrimero: paso.esPrimero,
-            pausaInicialMs: primerPasoCompletado ? 360 : 120,
-            nombreRival,
+            nombreAtacante: nombreRival,
+            afinidadAtacante: afinidadRivalActual,
+            estadosRonda: resultado.estados,
           });
-          primerPasoCompletado = true;
-
-          if (
-            paso.esPrimero &&
-            (resultado.resultadoFinal === "ALIADA_DEBILITADA" || resultado.estado === "DERROTA")
-          ) {
-            break;
-          }
         } else if (paso.tipo === "ACCION_JUGADOR") {
-          if (primerPasoCompletado) {
-            await esperar(340);
-            if (!montadoRef.current) return;
-          }
-          await animarAccionJugador(paso.accion, paso.esPrimero);
-          primerPasoCompletado = true;
-
-          if (paso.esPrimero && resultado.estado === "VICTORIA") {
-            break;
-          }
+          await animarAccionCombate("aliado", paso.accion, {
+            esPrimero: paso.esPrimero,
+            nombreAtacante: nombreAliado,
+            movimientoMeta: movSeleccionado,
+            afinidadAtacante: afinidadAliadoActual,
+            movimientoIndice,
+            estadosRonda: resultado.estados,
+          });
         } else if (paso.tipo === "DOT") {
           await animarEfectoFinDeTurno(paso.efecto);
         }
@@ -919,6 +1063,9 @@ export function PantallaCombate() {
             : null,
         );
       }
+
+      await esperar(TIEMPOS_COMBATE.pausaCierreRondaMs);
+      if (!montadoRef.current) return;
 
       if (resultado.estado === "VICTORIA") {
         procesarVictoria();
@@ -975,6 +1122,7 @@ export function PantallaCombate() {
         itemCodigo,
         criaturaId: aliado.criaturaId,
       });
+      if (!montadoRef.current) return;
 
       const curacionEfectiva = resultado.hpNuevo - resultado.hpPrevio;
       reproducirSonido("exito");
@@ -982,10 +1130,11 @@ export function PantallaCombate() {
       setAnimacionAliado("anim-restauracion-salud");
       setCuracionFlotanteAliado(curacionEfectiva);
 
-      setAliado({
-        ...aliado,
-        hpActual: resultado.hpNuevo,
-      });
+      await esperar(TIEMPOS_COMBATE.retrasoImpactoHpMs);
+      if (!montadoRef.current) return;
+
+      await animarCambioHp("aliado", resultado.hpNuevo, TIEMPOS_COMBATE.duracionBarraHpMs);
+      if (!montadoRef.current) return;
 
       setBitacoraCombate((prev) => [
         `Usaste un objeto curativo restaurando +${curacionEfectiva} HP a tu criatura.`,
@@ -993,13 +1142,14 @@ export function PantallaCombate() {
       ]);
       toast.success(`+${curacionEfectiva} HP restaurados.`);
 
-      setTimeout(() => {
-        setAnimacionAliado("");
-        setCuracionFlotanteAliado(null);
-      }, 700);
+      await esperar(360);
+      if (!montadoRef.current) return;
+      setAnimacionAliado("");
+      setCuracionFlotanteAliado(null);
 
       // Refrescar inventario
       const inv = await api.obtenerInventario();
+      if (!montadoRef.current) return;
       setItemsCuracion(inv.items.filter((i) => i.tipo === "CURACION" && i.cantidad > 0));
     } catch (error) {
       if (error instanceof ErrorApi) {
@@ -1102,6 +1252,7 @@ export function PantallaCombate() {
         await reproducirContraataqueYDoT(
           resultado.contraataqueRival,
           resultado.efectosFinDeTurno,
+          resultado.estados,
         );
 
         if ((resultado.estado as string) === "DERROTA") {
@@ -1172,6 +1323,7 @@ export function PantallaCombate() {
         await reproducirContraataqueYDoT(
           resultado.contraataqueRival,
           resultado.efectosFinDeTurno,
+          resultado.estados,
         );
 
         if (resultado.estado === "DERROTA") {
@@ -1484,16 +1636,18 @@ export function PantallaCombate() {
               }}
               className="absolute -translate-x-1/2 -translate-y-full flex flex-col items-center z-10 pointer-events-none"
             >
-              {danoFlotanteRival !== null && (
+              {(danoFlotanteRival !== null || etiquetaFlotanteRival !== null) && (
                 <div className="absolute -top-8 flex flex-col items-center anim-dano-flotante z-20 pointer-events-none">
                   {etiquetaFlotanteRival && (
                     <span className="retro text-[7px] sm:text-[8px] px-1 py-0.5 bg-amber-400 text-black border border-black shadow-[1px_1px_0_0_#000] whitespace-nowrap mb-0.5">
                       {etiquetaFlotanteRival}
                     </span>
                   )}
-                  <span className="text-xs sm:text-sm font-bold text-red-400 drop-shadow-[2px_2px_0_#000] retro">
-                    -{danoFlotanteRival}
-                  </span>
+                  {danoFlotanteRival !== null && (
+                    <span className="text-xs sm:text-sm font-bold text-red-400 drop-shadow-[2px_2px_0_#000] retro">
+                      -{danoFlotanteRival}
+                    </span>
+                  )}
                 </div>
               )}
               {curacionFlotanteRival !== null && (
@@ -1528,16 +1682,18 @@ export function PantallaCombate() {
             }}
             className="absolute -translate-x-1/2 -translate-y-full flex flex-col items-center z-10 pointer-events-none"
           >
-              {danoFlotanteAliado !== null && (
+              {(danoFlotanteAliado !== null || etiquetaFlotanteAliado !== null) && (
                 <div className="absolute -top-8 flex flex-col items-center anim-dano-flotante z-20 pointer-events-none">
                   {etiquetaFlotanteAliado && (
                     <span className="retro text-[7px] sm:text-[8px] px-1 py-0.5 bg-amber-400 text-black border border-black shadow-[1px_1px_0_0_#000] whitespace-nowrap mb-0.5">
                       {etiquetaFlotanteAliado}
                     </span>
                   )}
-                  <span className="text-xs sm:text-sm font-bold text-red-400 drop-shadow-[2px_2px_0_#000] retro">
-                    -{danoFlotanteAliado}
-                  </span>
+                  {danoFlotanteAliado !== null && (
+                    <span className="text-xs sm:text-sm font-bold text-red-400 drop-shadow-[2px_2px_0_#000] retro">
+                      -{danoFlotanteAliado}
+                    </span>
+                  )}
                 </div>
               )}
               {curacionFlotanteAliado !== null && (

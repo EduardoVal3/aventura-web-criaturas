@@ -11,6 +11,11 @@ test("Despliegue gratuito (Cloudflare Pages + Render Free): manifiestos y SPA li
   assert.strictEqual(existsSync(join(RAIZ_REPO, ".node-version")), true);
   assert.strictEqual(existsSync(join(RAIZ_REPO, "render.yaml")), true);
 
+  // Render monta /usr/bin en solo lectura (EROFS): evitar corepack enable y usar corepack pnpm directo
+  const renderYaml = readFileSync(join(RAIZ_REPO, "render.yaml"), "utf-8");
+  assert.strictEqual(renderYaml.includes("corepack enable"), false);
+  assert.ok(renderYaml.includes("corepack pnpm install"));
+
   // Cloudflare Pages activa enrutamiento SPA automático cuando no existe 404.html en public/
   assert.strictEqual(existsSync(join(RAIZ_REPO, "apps/web/public/404.html")), false);
 

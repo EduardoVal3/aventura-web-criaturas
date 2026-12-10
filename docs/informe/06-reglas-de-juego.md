@@ -332,5 +332,5 @@ Se comprobó formalmente en pruebas automatizadas que $\text{xpRequerida}(n+1) >
 En cada ronda de ataque, el motor autoritativo (`motor-combate.ts`) determina el orden estricto de ejecución comparando la **velocidad efectiva** de ambas criaturas:
 - $\text{velEfectiva} = \max(1, \lfloor 0.5 \times \text{velocidad} \rfloor)$ únicamente cuando la criatura sufre **`ESCARCHA`** o **`ENREDO`**; en cualquier otro caso conserva su stat `velocidad`.
 - El rival actúa primero solo si $\text{velEfectivaRival} > \text{velEfectivaAliada}$; ante empate, la prioridad favorece al jugador (`rivalActuoPrimero = false`).
-- Cada `AccionResultado` reporta además `hpRestanteAtacante`, `curacionRealizada` y sus `mensajes` propios de ese paso, permitiendo que el cliente reproduzca animaciones, impactos, drenajes/curaciones, barras de HP y narración en orden estrictamente secuencial sin desincronización.
+- Cada `AccionResultado` reporta además `hpRestanteAtacante`, `curacionRealizada` y sus `mensajes` propios de ese paso (incluyendo el contraataque tras captura fallida en `CapturaService`, que preserva `hpRestanteAliado` previo a los efectos DoT), permitiendo que el cliente reproduzca animaciones, impactos, drenajes/curaciones, barras de HP y narración en orden estrictamente secuencial sin desincronización.
 

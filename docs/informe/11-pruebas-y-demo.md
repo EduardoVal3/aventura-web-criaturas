@@ -6,13 +6,13 @@ Este capítulo cierra la **Fase 12 (Entrega Final y Consolidación)** de *Aethel
 
 ## 1. Resumen Integral de Calidad y Pruebas Automatizadas
 
-Al cierre de la versión **`1.0.1`** (consolidación documental y sincronización secuencial de combate sobre **`version-1.0.0`**), el proyecto alcanza **298 pruebas automatizadas** sin fallos y compilación estricta en ambos paquetes:
+Al cierre de la versión **`1.0.1`** (consolidación documental y sincronización secuencial de combate sobre **`version-1.0.0`**), el proyecto alcanza **299 pruebas automatizadas** sin fallos y compilación estricta en ambos paquetes:
 
 | Capa / Suite | Comando reproducible | Resultado verificado |
 | :--- | :--- | :--- |
 | Pruebas unitarias Back-End (`apps/api`) | `pnpm --filter api test` | **147 / 147 aprobadas** (44 suites, 0 fallos) |
 | Pruebas E2E Back-End + Seguridad `S-1`..`S-7` | `pnpm --filter api test:e2e` | **24 / 24 aprobadas** (10 suites, 0 fallos) |
-| Pruebas unitarias Front-End (`apps/web`, incluye `8bitcn/ui`, combate secuencial, VFX, assets, despliegue y gateway) | `pnpm --filter web test` | **127 / 127 aprobadas** (0 fallos) |
+| Pruebas unitarias Front-End (`apps/web`, incluye `8bitcn/ui`, combate secuencial, VFX, assets, despliegue y gateway) | `pnpm --filter web test` | **128 / 128 aprobadas** (0 fallos) |
 | Compilación TypeScript + Vite Front-End | `pnpm --filter web build` | **Exitosa** (`tsc -b && vite build`) |
 | Linter estático Front-End | `pnpm --filter web lint` | **0 errores** (`oxlint`) |
 | Compilación Back-End NestJS + Prisma | `pnpm --filter api build` | **Exitosa** (`prisma generate && nest build`) |

@@ -332,15 +332,17 @@
 
 /* 8. Cifras flotantes de daño y curación */
 @keyframes flotar-dano {
-  0% { transform: translateY(0px) scale(1); opacity: 1; }
-  50% { transform: translateY(-16px) scale(1.15); opacity: 1; }
-  100% { transform: translateY(-26px) scale(0.9); opacity: 0; }
+  0% { transform: translateY(0px) scale(0.95); opacity: 1; }
+  20% { transform: translateY(-10px) scale(1.16); opacity: 1; }
+  68% { transform: translateY(-20px) scale(1.04); opacity: 1; }
+  100% { transform: translateY(-30px) scale(0.92); opacity: 0; }
 }
 
 @keyframes flotar-curacion {
-  0% { transform: translateY(0px) scale(1); opacity: 1; }
-  50% { transform: translateY(-16px) scale(1.15); opacity: 1; }
-  100% { transform: translateY(-26px) scale(0.9); opacity: 0; }
+  0% { transform: translateY(0px) scale(0.95); opacity: 1; }
+  20% { transform: translateY(-10px) scale(1.14); opacity: 1; }
+  68% { transform: translateY(-20px) scale(1.04); opacity: 1; }
+  100% { transform: translateY(-30px) scale(0.92); opacity: 0; }
 }
 
 /* Clases utilitarias de animación retro */
@@ -393,11 +395,11 @@
 }
 
 .anim-dano-flotante {
-  animation: flotar-dano 600ms ease-out forwards;
+  animation: flotar-dano 950ms ease-out forwards;
 }
 
 .anim-curacion-flotante {
-  animation: flotar-curacion 700ms ease-out forwards;
+  animation: flotar-curacion 950ms ease-out forwards;
 }
 
 /* 9. Pulso de Resonancia al 100% (Subfase 10l) */
@@ -447,22 +449,24 @@
 
 @keyframes embestida-aliado {
   0% { transform: translate(0, 0) scale(1); }
-  45% { transform: translate(34px, -16px) scale(1.08); }
+  42% { transform: translate(38px, -18px) scale(1.1); }
+  54% { transform: translate(34px, -16px) scale(1.08); }
   100% { transform: translate(0, 0) scale(1); }
 }
 
 .anim-embestida-aliado {
-  animation: embestida-aliado 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: embestida-aliado 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes embestida-rival {
   0% { transform: translate(0, 0) scale(1); }
-  45% { transform: translate(-34px, 16px) scale(1.08); }
+  42% { transform: translate(-38px, 18px) scale(1.1); }
+  54% { transform: translate(-34px, 16px) scale(1.08); }
   100% { transform: translate(0, 0) scale(1); }
 }
 
 .anim-embestida-rival {
-  animation: embestida-rival 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: embestida-rival 420ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes proyectil-dinamico {
@@ -522,6 +526,14 @@
 
 .anim-flash-impacto {
   animation: flash-impacto 260ms steps(4, end);
+}
+
+.anim-flash-impacto-sacudida {
+  animation: flash-impacto 380ms steps(4, end), sacudida 420ms ease-in-out;
+}
+
+.anim-flash-impacto-dot {
+  animation: flash-impacto 340ms steps(4, end), parpadeo-dano 380ms steps(2, start);
 }
 
 /* 11. Travesía cinematográfica entre biomas (TransicionViaje2D) */

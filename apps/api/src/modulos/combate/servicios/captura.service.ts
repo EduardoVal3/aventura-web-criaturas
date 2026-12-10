@@ -437,15 +437,8 @@ export class CapturaService {
         const accionRival = resultado.accionRival;
         contraataqueRival = accionRival
           ? {
-              movimiento: accionRival.movimiento,
-              elementoMovimiento: accionRival.elementoMovimiento,
-              danoCausado: accionRival.danoCausado,
-              hpRestanteAliado: resultado.hpRestanteAliada,
-              efectividad: accionRival.efectividad,
-              multiplicadorAfinidad: accionRival.multiplicadorAfinidad,
-              danoAbsorbido: accionRival.danoAbsorbido,
-              estadoAplicado: accionRival.estadoAplicado,
-              perdioTurno: accionRival.perdioTurno,
+              ...accionRival,
+              hpRestanteAliado: accionRival.hpRestanteRival,
             }
           : null;
 
